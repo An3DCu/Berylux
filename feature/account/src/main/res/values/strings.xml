@@ -36,5 +36,8 @@
     <string name="credentials_wait_hours_minutes">%1$s %2$s</string>
     <string name="credentials_no_connection">Can\'t reach headquarters. Check the connection.</string>
     <string name="credentials_server_trouble">Headquarters sent back something odd. Try again later.</string>
+    <!-- Debug builds on Android 17, when its local network prompt was denied. -->
+    <string name="credentials_local_network_denied">Android won\'t let Berylux reach headquarters.</string>
+    <string name="credentials_open_settings">Open Android settings</string>
     <string name="credentials_profile_turned_back">Headquarters turned your file back. Check your name in Profile.</string>
 </resources>

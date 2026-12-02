@@ -44,6 +44,9 @@ sealed interface FormError {
 
     /** The API found the profile wrong: a field this form doesn't have. */
     data object ProfileTurnedBack : FormError
+
+    /** Debug builds on Android 17: the local network prompt was denied. */
+    data object LocalNetworkDenied : FormError
 }
 
 /**
@@ -76,18 +79,6 @@ class CredentialsViewModel @AssistedInject constructor(
     interface Factory {
         fun create(openOnRegister: Boolean): CredentialsViewModel
     }
-
-    private data class Form(
-        val tab: CredentialsTab,
-        val email: String,
-        val password: String = "",
-        val confirm: String = "",
-        val tried: Boolean = false,
-        val apiEmail: FieldProblem? = null,
-        val apiPassword: FieldProblem? = null,
-        val error: FormError? = null,
-        val busy: Boolean = false,
-    )
 
     private val form = MutableStateFlow(
         Form(
@@ -134,11 +125,26 @@ class CredentialsViewModel @AssistedInject constructor(
         form.update { it.copy(confirm = confirm) }
     }
 
+    /** A tap on Sign in or Register: checks the form, then sends it. */
     fun onSubmit() {
-        val sent = form.value
-        if (sent.busy) return
+        if (checkForm()) send()
+    }
+
+    /**
+     * Marks the form tried and says whether it can go: not busy, and nothing wrong on the phone's
+     * side. The screen asks Android 17's local network question between this and [send].
+     */
+    fun checkForm(): Boolean {
+        val current = form.value
+        if (current.busy) return false
         form.update { it.copy(tried = true) }
-        if (localProblems(sent)) return
+        return !localProblems(current)
+    }
+
+    /** Sends what's in the form now. */
+    fun send() {
+        val sent = form.value
+        if (sent.busy || localProblems(sent)) return
         form.update { it.copy(busy = true, error = null, apiEmail = null, apiPassword = null) }
         viewModelScope.launch {
             val result = runCatching {
@@ -156,23 +162,9 @@ class CredentialsViewModel @AssistedInject constructor(
         }
     }
 
-    private fun localProblems(f: Form): Boolean =
-        AccountRules.emailProblem(f.email) != null ||
-            AccountRules.passwordProblem(f.password) != null ||
-            (f.tab == CredentialsTab.REGISTER && f.confirm != f.password)
-
-    /** What the form shows for an answer that isn't a sign in. */
-    private fun answered(f: Form, result: AccountResult): Form = when (result) {
-        is AccountResult.Invalid -> f.copy(
-            apiEmail = result.problems[AccountField.EMAIL],
-            apiPassword = result.problems[AccountField.PASSWORD],
-            error = FormError.ProfileTurnedBack.takeIf { result.problems.keys.any { it !in FORM_FIELDS } },
-        )
-        AccountResult.WrongCredentials -> f.copy(error = FormError.WrongCredentials)
-        AccountResult.EmailUnavailable -> f.copy(error = FormError.EmailUnavailable)
-        is AccountResult.TooManyTries -> f.copy(error = FormError.TooManyTries(result.waitSeconds))
-        AccountResult.NoConnection -> f.copy(error = FormError.NoConnection)
-        else -> f.copy(error = FormError.ServerTrouble)
+    /** Android's local network prompt was denied: nothing was sent. */
+    fun onLocalNetworkDenied() {
+        form.update { it.copy(error = FormError.LocalNetworkDenied) }
     }
 
     private fun uiStateOf(f: Form) = CredentialsUiState(
@@ -188,6 +180,40 @@ class CredentialsViewModel @AssistedInject constructor(
         const val TAB = "tab"
         const val EMAIL = "email"
         const val STOP_TIMEOUT_MS = 5_000L
-        val FORM_FIELDS = setOf(AccountField.EMAIL, AccountField.PASSWORD)
     }
 }
+
+/** What the form holds. The passwords live only here, in no saved state. */
+private data class Form(
+    val tab: CredentialsTab,
+    val email: String,
+    val password: String = "",
+    val confirm: String = "",
+    val tried: Boolean = false,
+    val apiEmail: FieldProblem? = null,
+    val apiPassword: FieldProblem? = null,
+    val error: FormError? = null,
+    val busy: Boolean = false,
+)
+
+private fun localProblems(f: Form): Boolean =
+    AccountRules.emailProblem(f.email) != null ||
+        AccountRules.passwordProblem(f.password) != null ||
+        (f.tab == CredentialsTab.REGISTER && f.confirm != f.password)
+
+/** What the form shows for an answer that isn't a sign in. */
+private fun answered(f: Form, result: AccountResult): Form = when (result) {
+    is AccountResult.Invalid -> f.copy(
+        apiEmail = result.problems[AccountField.EMAIL],
+        apiPassword = result.problems[AccountField.PASSWORD],
+        error = FormError.ProfileTurnedBack.takeIf { result.problems.keys.any { it !in FORM_FIELDS } },
+    )
+    AccountResult.WrongCredentials -> f.copy(error = FormError.WrongCredentials)
+    AccountResult.EmailUnavailable -> f.copy(error = FormError.EmailUnavailable)
+    is AccountResult.TooManyTries -> f.copy(error = FormError.TooManyTries(result.waitSeconds))
+    AccountResult.NoConnection -> f.copy(error = FormError.NoConnection)
+    else -> f.copy(error = FormError.ServerTrouble)
+}
+
+// The fields this form has. Anything else the API names is the profile's.
+private val FORM_FIELDS = setOf(AccountField.EMAIL, AccountField.PASSWORD)

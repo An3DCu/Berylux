@@ -1,5 +1,7 @@
 package com.anadcurukovic.berylux.feature.account
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -26,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -48,6 +51,7 @@ import com.anadcurukovic.berylux.core.designsystem.BeryluxType
 import com.anadcurukovic.berylux.core.designsystem.component.CardActions
 import com.anadcurukovic.berylux.core.designsystem.component.CaseCard
 import com.anadcurukovic.berylux.core.designsystem.component.StampButton
+import com.anadcurukovic.berylux.core.designsystem.component.StampOutlineButton
 import com.anadcurukovic.berylux.core.designsystem.hud
 import com.anadcurukovic.berylux.core.model.FieldProblem
 import com.anadcurukovic.berylux.core.model.SignedInBy
@@ -62,6 +66,7 @@ data class CredentialsActions(
     val onPasswordChange: (String) -> Unit = {},
     val onConfirmChange: (String) -> Unit = {},
     val onSubmit: () -> Unit = {},
+    val onOpenSettings: () -> Unit = {},
 )
 
 /** Sign in and register, stateful. [onDone] leaves once the phone is signed in. */
@@ -76,6 +81,16 @@ fun CredentialsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { viewModel.doneFlow.collect(onDone) }
+    val context = LocalContext.current
+    // Android 17's local network question, asked between a good form and the call.
+    val askLocalNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        if (allowed) viewModel.send() else viewModel.onLocalNetworkDenied()
+    }
+    val submit = {
+        if (viewModel.checkForm()) {
+            if (LocalNetwork.mustAsk(context)) askLocalNetwork.launch(LocalNetwork.PERMISSION) else viewModel.send()
+        }
+    }
     Scaffold(modifier = modifier) { padding ->
         CredentialsContent(
             state = state,
@@ -85,7 +100,8 @@ fun CredentialsScreen(
                 onEmailChange = viewModel::onEmailChange,
                 onPasswordChange = viewModel::onPasswordChange,
                 onConfirmChange = viewModel::onConfirmChange,
-                onSubmit = viewModel::onSubmit,
+                onSubmit = submit,
+                onOpenSettings = { context.startActivity(LocalNetwork.settings(context)) },
             ),
             contentPadding = padding,
         )
@@ -161,6 +177,12 @@ fun CredentialsContent(
             state.error?.let { ErrorLine(it) }
             val submit = if (register) R.string.credentials_register else R.string.credentials_sign_in
             CardActions(modifier = Modifier.padding(top = 8.dp)) {
+                if (state.error == FormError.LocalNetworkDenied) {
+                    StampOutlineButton(
+                        text = stringResource(R.string.credentials_open_settings),
+                        onClick = actions.onOpenSettings,
+                    )
+                }
                 StampButton(
                     text = stringResource(submit),
                     onClick = actions.onSubmit,
@@ -261,6 +283,7 @@ private fun ErrorLine(error: FormError) {
         FormError.NoConnection -> stringResource(R.string.credentials_no_connection)
         FormError.ServerTrouble -> stringResource(R.string.credentials_server_trouble)
         FormError.ProfileTurnedBack -> stringResource(R.string.credentials_profile_turned_back)
+        FormError.LocalNetworkDenied -> stringResource(R.string.credentials_local_network_denied)
     }
     Text(
         text = line,
