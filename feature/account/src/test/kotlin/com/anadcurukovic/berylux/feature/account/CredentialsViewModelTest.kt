@@ -203,4 +203,36 @@ class CredentialsViewModelTest {
         assertThat(again.password).isEmpty()
         assertThat(again.confirm).isEmpty()
     }
+
+    @Test
+    fun `the check marks the form tried, and passes only a good form`() = runTest {
+        val vm = viewModel()
+        watch(vm)
+        vm.fill("player@example", "correct horse battery")
+
+        assertThat(vm.checkForm()).isFalse()
+        assertThat(vm.uiState.value.emailProblem).isEqualTo(FieldProblem.INVALID)
+
+        vm.onEmailChange("player@example.com")
+        assertThat(vm.checkForm()).isTrue()
+        assertThat(accounts.signIns).isEmpty()
+    }
+
+    @Test
+    fun `a denied local network prompt sends nothing and says why`() = runTest {
+        val vm = viewModel()
+        watch(vm)
+        vm.fill("player@example.com", "correct horse battery")
+
+        assertThat(vm.checkForm()).isTrue()
+        vm.onLocalNetworkDenied()
+
+        assertThat(vm.uiState.value.error).isEqualTo(FormError.LocalNetworkDenied)
+        assertThat(accounts.signIns).isEmpty()
+
+        // Allowed on the next tap: the call goes and the line clears.
+        vm.send()
+        assertThat(accounts.signIns).hasSize(1)
+        assertThat(done).containsExactly(SignedInBy.SIGN_IN)
+    }
 }
