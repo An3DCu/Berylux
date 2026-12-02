@@ -48,7 +48,7 @@ This is a work in progress. Version 0.4 is the whole game, played offline as a g
 | UI | Jetpack Compose, Material 3 under my own design system |
 | Graphics | Compose Canvas, AGSL shaders on Android 13 and newer |
 | Device | WorkManager, Jetpack Glance widgets, launcher shortcuts |
-| Architecture | MVVM, one-way data flow, 19 Gradle modules with convention plugins |
+| Architecture | MVVM, one-way data flow, 21 Gradle modules with convention plugins |
 | Dependency injection | Hilt |
 | Data | Room, DataStore |
 | Navigation | Navigation 3 |

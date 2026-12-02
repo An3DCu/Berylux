@@ -11,6 +11,12 @@ data class NewAccount(
     val dayStartHour: Int,
 )
 
+/** How the phone got signed in, for the message Settings shows afterwards. */
+enum class SignedInBy {
+    REGISTER,
+    SIGN_IN,
+}
+
 /** A field the server can find wrong. */
 enum class AccountField {
     EMAIL,

@@ -6,31 +6,53 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import com.anadcurukovic.berylux.core.designsystem.Berylux
 import com.anadcurukovic.berylux.core.designsystem.BeryluxType
 import com.anadcurukovic.berylux.core.designsystem.Spacing
 import com.anadcurukovic.berylux.core.designsystem.StampShape
 
-/** The main action: a filled red stamp. */
+/**
+ * The main action: a filled red stamp. A [busy] stamp waits on something. It keeps its red, a
+ * little faded, with a small ring before the text. It ignores taps while it waits.
+ */
 @Composable
-fun StampButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun StampButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    busy: Boolean = false,
+) {
     val colors = Berylux.colors
     Button(
-        onClick = onClick,
-        modifier = modifier,
+        onClick = { if (!busy) onClick() },
+        modifier = modifier.alpha(if (busy) BUSY_ALPHA else 1f),
         enabled = enabled,
         shape = StampShape,
         colors = ButtonDefaults.buttonColors(containerColor = colors.stamp, contentColor = colors.onStamp),
         contentPadding = ButtonPadding,
-    ) { Text(text, style = BeryluxType.Button) }
+    ) {
+        if (busy) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(BUSY_RING).padding(end = Spacing.XSmall),
+                color = colors.onStamp,
+                strokeWidth = 2.dp,
+            )
+        }
+        Text(text, style = BeryluxType.Button)
+    }
 }
 
 /**
@@ -82,3 +104,5 @@ fun CardActions(
 }
 
 private val ButtonPadding = PaddingValues(horizontal = Spacing.Large, vertical = Spacing.Small)
+private val BUSY_RING = 18.dp
+private const val BUSY_ALPHA = 0.75f

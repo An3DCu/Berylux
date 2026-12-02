@@ -6,9 +6,11 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.nio.ByteBuffer
 import java.security.GeneralSecurityException
@@ -94,6 +96,7 @@ annotation class TokenFile
 /**
  * The tokens, sealed by [TokenCipher] and kept in their own DataStore file. A token that won't
  * open, after a restore to a new phone or a changed file, signs the phone out instead of failing.
+ * The email the phone signed in with is sealed beside them and goes when they go.
  */
 @Singleton
 internal class TokenStore @Inject constructor(
@@ -101,6 +104,21 @@ internal class TokenStore @Inject constructor(
     private val cipher: TokenCipher,
 ) {
     val signedIn: Flow<Boolean> = dataStore.data.map { it[REFRESH] != null }.distinctUntilChanged()
+
+    /**
+     * The email, or null when signed out. A phone signed in without one stored reads as an empty
+     * email, still signed in. The Keystore work runs off the main thread.
+     */
+    val signedInAs: Flow<String?> = dataStore.data
+        .map { stored ->
+            if (stored[REFRESH] == null) {
+                null
+            } else {
+                stored[EMAIL]?.let(::openOrNull).orEmpty()
+            }
+        }
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.IO)
 
     suspend fun current(): Tokens? {
         val stored = dataStore.data.first()
@@ -115,6 +133,7 @@ internal class TokenStore @Inject constructor(
         }
     }
 
+    /** A new pair from a refresh. The email stays as it is. */
     suspend fun save(tokens: Tokens) {
         val access = cipher.encrypt(tokens.access)
         val refresh = cipher.encrypt(tokens.refresh)
@@ -124,15 +143,35 @@ internal class TokenStore @Inject constructor(
         }
     }
 
+    /** The first pair, from a register or a sign in, with the email it was for. */
+    suspend fun signIn(tokens: Tokens, email: String) {
+        val access = cipher.encrypt(tokens.access)
+        val refresh = cipher.encrypt(tokens.refresh)
+        val sealedEmail = cipher.encrypt(email)
+        dataStore.edit {
+            it[ACCESS] = access
+            it[REFRESH] = refresh
+            it[EMAIL] = sealedEmail
+        }
+    }
+
     suspend fun clear() {
         dataStore.edit {
             it.remove(ACCESS)
             it.remove(REFRESH)
+            it.remove(EMAIL)
         }
+    }
+
+    private fun openOrNull(sealed: String): String? = try {
+        cipher.decrypt(sealed)
+    } catch (_: GeneralSecurityException) {
+        null
     }
 
     private companion object {
         val ACCESS = stringPreferencesKey("access")
         val REFRESH = stringPreferencesKey("refresh")
+        val EMAIL = stringPreferencesKey("email")
     }
 }

@@ -1,11 +1,13 @@
 package com.anadcurukovic.berylux.core.testing
 
+import com.anadcurukovic.berylux.core.domain.repository.AccountRepository
 import com.anadcurukovic.berylux.core.domain.repository.AchievementRepository
 import com.anadcurukovic.berylux.core.domain.repository.CaseRepository
 import com.anadcurukovic.berylux.core.domain.repository.ChallengeRepository
 import com.anadcurukovic.berylux.core.domain.repository.ProfileRepository
 import com.anadcurukovic.berylux.core.domain.repository.SettingsRepository
 import com.anadcurukovic.berylux.core.domain.repository.TimeSource
+import com.anadcurukovic.berylux.core.model.AccountResult
 import com.anadcurukovic.berylux.core.model.Case
 import com.anadcurukovic.berylux.core.model.CaseFile
 import com.anadcurukovic.berylux.core.model.CaseStatus
@@ -14,9 +16,11 @@ import com.anadcurukovic.berylux.core.model.Challenge
 import com.anadcurukovic.berylux.core.model.Difficulty
 import com.anadcurukovic.berylux.core.model.MY_CASES_CATEGORY_ID
 import com.anadcurukovic.berylux.core.model.MotionMode
+import com.anadcurukovic.berylux.core.model.NewAccount
 import com.anadcurukovic.berylux.core.model.Profile
 import com.anadcurukovic.berylux.core.model.ThemeMode
 import com.anadcurukovic.berylux.core.model.UserSettings
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -219,6 +223,40 @@ class FakeSettingsRepository(initial: UserSettings = UserSettings()) : SettingsR
 
     override suspend fun markAchievementsSeen(at: Instant) {
         seenAt.value = at
+    }
+}
+
+/**
+ * An account server in memory. Every call answers [answer]. A [Done][AccountResult.Done] signs the
+ * phone in with the email sent. While [hold] is set, calls wait for it, for tests of a busy form.
+ */
+class FakeAccountRepository(override val available: Boolean = true, signedInAs: String? = null) : AccountRepository {
+    private val email = MutableStateFlow(signedInAs)
+    override val signedInAs: Flow<String?> = email
+
+    var answer: AccountResult = AccountResult.Done
+    var hold: CompletableDeferred<Unit>? = null
+
+    /** Every account register was called with, in order. */
+    val registered = mutableListOf<NewAccount>()
+
+    /** Every email and password sign in was called with, in order. */
+    val signIns = mutableListOf<Pair<String, String>>()
+
+    override suspend fun register(account: NewAccount): AccountResult {
+        registered += account
+        return reply(account.email)
+    }
+
+    override suspend fun signIn(email: String, password: String): AccountResult {
+        signIns += email to password
+        return reply(email)
+    }
+
+    private suspend fun reply(sent: String): AccountResult {
+        hold?.await()
+        if (answer == AccountResult.Done) email.value = sent
+        return answer
     }
 }
 

@@ -15,14 +15,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -36,23 +43,61 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anadcurukovic.berylux.core.designsystem.Berylux
 import com.anadcurukovic.berylux.core.designsystem.BeryluxTheme
 import com.anadcurukovic.berylux.core.designsystem.BeryluxType
+import com.anadcurukovic.berylux.core.designsystem.DeskColors
 import com.anadcurukovic.berylux.core.designsystem.component.CaseCard
 import com.anadcurukovic.berylux.core.designsystem.component.StampButton
 import com.anadcurukovic.berylux.core.designsystem.component.StampOutlineButton
 import com.anadcurukovic.berylux.core.designsystem.hud
 import com.anadcurukovic.berylux.core.model.MotionMode
+import com.anadcurukovic.berylux.core.model.SignedInBy
 import com.anadcurukovic.berylux.core.model.ThemeMode
 import com.anadcurukovic.berylux.core.model.UserSettings
+import kotlinx.coroutines.flow.filterNotNull
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
-/** Settings, stateful. */
+/**
+ * Settings, stateful. [signedInBy] is how the phone just signed in, for the message at the
+ * bottom. [onSignedInSeen] clears it once it has shown.
+ */
 @Composable
-fun SettingsScreen(modifier: Modifier = Modifier, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(
+    modifier: Modifier = Modifier,
+    onSignIn: () -> Unit = {},
+    onRegister: () -> Unit = {},
+    signedInBy: () -> SignedInBy? = { null },
+    onSignedInSeen: () -> Unit = {},
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    Scaffold(modifier = modifier) { padding ->
+    val snackbar = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+    // One effect for the screen's life: clearing the request mustn't cancel the message it started.
+    val currentSignedInBy by rememberUpdatedState(signedInBy)
+    val currentOnSeen by rememberUpdatedState(onSignedInSeen)
+    LaunchedEffect(snackbar, resources) {
+        snapshotFlow { currentSignedInBy() }.filterNotNull().collect { how ->
+            currentOnSeen()
+            val message = when (how) {
+                SignedInBy.REGISTER -> R.string.settings_account_registered
+                SignedInBy.SIGN_IN -> R.string.settings_account_welcome_back
+            }
+            snackbar.showSnackbar(resources.getString(message))
+        }
+    }
+    Scaffold(
+        modifier = modifier,
+        snackbarHost = {
+            // The account's message is on the dark desk in either theme, as previewed.
+            SnackbarHost(snackbar) { data ->
+                Snackbar(data, containerColor = DeskColors.raised, contentColor = DeskColors.onBackground)
+            }
+        },
+    ) { padding ->
         SettingsContent(
             state = state,
+            onSignIn = onSignIn,
+            onRegister = onRegister,
             onEarlier = viewModel::onEarlier,
             onLater = viewModel::onLater,
             onTheme = viewModel::onTheme,
@@ -66,8 +111,8 @@ fun SettingsScreen(modifier: Modifier = Modifier, viewModel: SettingsViewModel =
 }
 
 /**
- * Settings, stateless: five cards, the start hour, the morning docket, the theme, the grain and
- * scanlines, and motion.
+ * Settings, stateless: the account, when this build has a server, then the start hour, the
+ * morning docket, the theme, the grain and scanlines, and motion.
  */
 @Composable
 fun SettingsContent(
@@ -80,6 +125,8 @@ fun SettingsContent(
     modifier: Modifier = Modifier,
     onReminderOn: (Boolean) -> Unit = {},
     onReminderTime: (LocalTime) -> Unit = {},
+    onSignIn: () -> Unit = {},
+    onRegister: () -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(),
 ) {
     when (state) {
@@ -102,6 +149,7 @@ fun SettingsContent(
                 style = BeryluxType.Heading,
                 modifier = Modifier.semantics { heading() },
             )
+            state.account?.let { AccountCard(it, onSignIn, onRegister) }
             HourCard(state, onEarlier, onLater)
             MorningDocketCard(state.reminderOn, state.reminderTime, onReminderOn, onReminderTime)
             ThemeCard(state.theme, onTheme)

@@ -2,6 +2,15 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="settings_heading">Settings</string>
 
+    <string name="settings_account_title">Account</string>
+    <string name="settings_account_guest">Playing as a guest. Everything stays on this phone.</string>
+    <string name="settings_account_sign_in">Sign in</string>
+    <string name="settings_account_register">Register</string>
+    <string name="settings_account_signed_in_as">Signed in as %1$s</string>
+    <string name="settings_account_kept">Everything still lives on this phone.</string>
+    <string name="settings_account_registered">Your file is on record.</string>
+    <string name="settings_account_welcome_back">Signed in. Welcome back, detective.</string>
+
     <string name="settings_hour_title">The day starts at</string>
     <!-- For TalkBack on the − and + buttons. -->
     <string name="settings_hour_earlier">Earlier</string>

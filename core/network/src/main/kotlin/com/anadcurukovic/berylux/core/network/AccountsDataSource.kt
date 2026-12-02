@@ -20,10 +20,13 @@ class AccountsDataSource @Inject internal constructor(
 ) {
     val signedIn: Flow<Boolean> = tokens.signedIn
 
+    /** The email the phone signed in with, or null when it's signed out. */
+    val signedInAs: Flow<String?> = tokens.signedInAs
+
     /** False in a build without a server: release builds until the API is hosted. */
     val available: Boolean = connection.accounts != null
 
-    suspend fun register(account: NewAccount): AccountResult = signIn {
+    suspend fun register(account: NewAccount): AccountResult = signIn(account.email) {
         register(
             RegisterBody(
                 email = account.email,
@@ -39,7 +42,8 @@ class AccountsDataSource @Inject internal constructor(
         )
     }
 
-    suspend fun logIn(email: String, password: String): AccountResult = signIn { login(LoginBody(email, password)) }
+    suspend fun logIn(email: String, password: String): AccountResult =
+        signIn(email) { login(LoginBody(email, password)) }
 
     /**
      * Ends this phone's chain on the server, then forgets the tokens. The tokens go even when the
@@ -70,13 +74,16 @@ class AccountsDataSource @Inject internal constructor(
         onUnauthorized = ::wrongPasswordOrSignedOut,
     )
 
-    private suspend fun signIn(send: suspend AccountsApi.() -> Response<TokenAnswer>): AccountResult = call(
+    private suspend fun signIn(
+        email: String,
+        send: suspend AccountsApi.() -> Response<TokenAnswer>,
+    ): AccountResult = call(
         send = send,
         onDone = { answer ->
             if (answer == null) {
                 AccountResult.ServerTrouble
             } else {
-                tokens.save(Tokens(answer.accessToken, answer.refreshToken))
+                tokens.signIn(Tokens(answer.accessToken, answer.refreshToken), email)
                 AccountResult.Done
             }
         },

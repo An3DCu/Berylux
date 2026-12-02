@@ -39,9 +39,11 @@ import androidx.navigation3.ui.NavDisplay
 import com.anadcurukovic.berylux.R
 import com.anadcurukovic.berylux.core.designsystem.Berylux
 import com.anadcurukovic.berylux.core.designsystem.BeryluxType
+import com.anadcurukovic.berylux.core.model.SignedInBy
 import com.anadcurukovic.berylux.core.navigation.CasesRoute
 import com.anadcurukovic.berylux.core.navigation.CatalogRoute
 import com.anadcurukovic.berylux.core.navigation.CategoryRoute
+import com.anadcurukovic.berylux.core.navigation.CredentialsRoute
 import com.anadcurukovic.berylux.core.navigation.EditorRoute
 import com.anadcurukovic.berylux.core.navigation.FileRoomRoute
 import com.anadcurukovic.berylux.core.navigation.Navigator
@@ -52,6 +54,7 @@ import com.anadcurukovic.berylux.core.navigation.TodayRoute
 import com.anadcurukovic.berylux.core.navigation.rememberNavigationState
 import com.anadcurukovic.berylux.core.navigation.tab
 import com.anadcurukovic.berylux.core.ui.titleRes
+import com.anadcurukovic.berylux.feature.account.credentialsEntries
 import com.anadcurukovic.berylux.feature.catalog.catalogEntries
 import com.anadcurukovic.berylux.feature.editor.editorEntries
 import com.anadcurukovic.berylux.feature.profile.profileEntries
@@ -120,6 +123,9 @@ private fun BeryluxTabs(appViewModel: AppViewModel, modifier: Modifier = Modifie
         }
     }
 
+    // How the phone just signed in, until Settings has said so.
+    var signedInBy by rememberSaveable { mutableStateOf<SignedInBy?>(null) }
+
     val entryProvider = entryProvider {
         todayEntries(onOpenProfile = { navigator.navigate(ProfileRoute) })
         casesEntries(
@@ -139,7 +145,17 @@ private fun BeryluxTabs(appViewModel: AppViewModel, modifier: Modifier = Modifie
         )
         rivalsEntries()
         profileEntries(onOpenSettings = { navigator.navigate(SettingsRoute) }, onDone = { navigator.goBack() })
-        settingsEntries()
+        settingsEntries(
+            onOpenCredentials = { register -> navigator.navigate(CredentialsRoute(register)) },
+            signedInBy = { signedInBy },
+            onSignedInSeen = { signedInBy = null },
+        )
+        credentialsEntries(
+            onDone = { how ->
+                signedInBy = how
+                navigator.goBack()
+            },
+        )
     }
 
     NavigationSuiteScaffold(

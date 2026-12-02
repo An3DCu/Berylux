@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="credentials_heading">Credentials</string>
+    <string name="credentials_sign_in">Sign in</string>
+    <string name="credentials_register">Register</string>
+    <string name="credentials_register_note">Your name, sigil and start hour go on the new file.</string>
+
+    <string name="credentials_email">Email</string>
+    <string name="credentials_password">Password</string>
+    <string name="credentials_confirm">Confirm password</string>
+    <!-- For TalkBack on the eye in each password field. -->
+    <string name="credentials_show_password">Show the password</string>
+    <string name="credentials_hide_password">Hide the password</string>
+
+    <string name="credentials_email_missing">Write an email.</string>
+    <string name="credentials_email_invalid">That doesn\'t look like an email.</string>
+    <string name="credentials_password_missing">Write a password.</string>
+    <string name="credentials_password_short">Ten characters at least.</string>
+    <string name="credentials_password_long">128 characters at most.</string>
+    <string name="credentials_mismatch">The two passwords tell different stories.</string>
+
+    <string name="credentials_wrong">Those credentials don\'t match the files.</string>
+    <string name="credentials_unavailable">That email can\'t go on file. Try another.</string>
+    <!-- The wait: "a minute", "15 minutes", "1 hour 5 minutes", "21 hours". -->
+    <string name="credentials_too_many">Too many tries. The desk reopens in %1$s.</string>
+    <string name="credentials_wait_a_minute">a minute</string>
+    <plurals name="credentials_wait_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="credentials_wait_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <!-- Hours, then minutes: 1 hour 5 minutes. -->
+    <string name="credentials_wait_hours_minutes">%1$s %2$s</string>
+    <string name="credentials_no_connection">Can\'t reach headquarters. Check the connection.</string>
+    <string name="credentials_server_trouble">Headquarters sent back something odd. Try again later.</string>
+    <string name="credentials_profile_turned_back">Headquarters turned your file back. Check your name in Profile.</string>
+</resources>

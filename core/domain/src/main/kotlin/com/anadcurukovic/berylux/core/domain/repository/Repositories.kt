@@ -1,10 +1,12 @@
 package com.anadcurukovic.berylux.core.domain.repository
 
+import com.anadcurukovic.berylux.core.model.AccountResult
 import com.anadcurukovic.berylux.core.model.CaseFile
 import com.anadcurukovic.berylux.core.model.Category
 import com.anadcurukovic.berylux.core.model.Challenge
 import com.anadcurukovic.berylux.core.model.Difficulty
 import com.anadcurukovic.berylux.core.model.MotionMode
+import com.anadcurukovic.berylux.core.model.NewAccount
 import com.anadcurukovic.berylux.core.model.Profile
 import com.anadcurukovic.berylux.core.model.ThemeMode
 import com.anadcurukovic.berylux.core.model.UserSettings
@@ -118,6 +120,19 @@ interface SettingsRepository {
     val achievementsSeenAt: Flow<Instant>
 
     suspend fun markAchievementsSeen(at: Instant)
+}
+
+/** The player's account on Berylux-API. Everything else stays on the phone, signed in or not. */
+interface AccountRepository {
+    /** False in a build without a server: release builds until the API is hosted. */
+    val available: Boolean
+
+    /** The email the phone signed in with, or null for a guest. */
+    val signedInAs: Flow<String?>
+
+    suspend fun register(account: NewAccount): AccountResult
+
+    suspend fun signIn(email: String, password: String): AccountResult
 }
 
 /** The clock and the time zone, behind an interface so tests can set the time. */
