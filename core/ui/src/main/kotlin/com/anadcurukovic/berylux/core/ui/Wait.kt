@@ -1,10 +1,10 @@
-package com.anadcurukovic.berylux.feature.account
+package com.anadcurukovic.berylux.core.ui
 
 /**
  * A wait from the API in hours and minutes, as the form says it once. Minutes round up: the line
  * never promises the desk earlier than the API opens it.
  */
-internal data class Wait(val hours: Long, val minutes: Long) {
+data class Wait(val hours: Long, val minutes: Long) {
     /** A minute or less reads "a minute". */
     val aMinute: Boolean get() = hours == 0L && minutes <= 1L
 

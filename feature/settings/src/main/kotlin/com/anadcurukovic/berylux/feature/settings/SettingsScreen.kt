@@ -68,10 +68,17 @@ fun SettingsScreen(
     signedInBy: () -> SignedInBy? = { null },
     onSignedInSeen: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
+    account: AccountActionsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val accountState by account.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
+    LaunchedEffect(account, resources) {
+        account.messageFlow.collect { message ->
+            snackbar.showSnackbar(resources.getString(message.textRes()))
+        }
+    }
     // One effect for the screen's life: clearing the request mustn't cancel the message it started.
     val currentSignedInBy by rememberUpdatedState(signedInBy)
     val currentOnSeen by rememberUpdatedState(onSignedInSeen)
@@ -96,8 +103,12 @@ fun SettingsScreen(
     ) { padding ->
         SettingsContent(
             state = state,
-            onSignIn = onSignIn,
-            onRegister = onRegister,
+            accountActions = AccountCardActions(
+                onSignIn = onSignIn,
+                onRegister = onRegister,
+                onSignOut = account::onSignOut,
+                onDelete = account::onDelete,
+            ),
             onEarlier = viewModel::onEarlier,
             onLater = viewModel::onLater,
             onTheme = viewModel::onTheme,
@@ -108,6 +119,20 @@ fun SettingsScreen(
             contentPadding = padding,
         )
     }
+    AccountDialogs(
+        state = accountState,
+        password = account.password,
+        onPasswordChange = account::onPasswordChange,
+        onConfirmSignOut = account::onConfirmSignOut,
+        onConfirmDelete = account::onConfirmDelete,
+        onDismiss = account::onDismiss,
+    )
+}
+
+private fun AccountMessage.textRes(): Int = when (this) {
+    AccountMessage.SIGNED_OUT -> R.string.settings_account_signed_out
+    AccountMessage.DELETED -> R.string.settings_account_deleted
+    AccountMessage.SIGNED_OUT_BY_HEADQUARTERS -> R.string.settings_account_signed_out_by_headquarters
 }
 
 /**
@@ -125,8 +150,7 @@ fun SettingsContent(
     modifier: Modifier = Modifier,
     onReminderOn: (Boolean) -> Unit = {},
     onReminderTime: (LocalTime) -> Unit = {},
-    onSignIn: () -> Unit = {},
-    onRegister: () -> Unit = {},
+    accountActions: AccountCardActions = AccountCardActions(),
     contentPadding: PaddingValues = PaddingValues(),
 ) {
     when (state) {
@@ -149,7 +173,7 @@ fun SettingsContent(
                 style = BeryluxType.Heading,
                 modifier = Modifier.semantics { heading() },
             )
-            state.account?.let { AccountCard(it, onSignIn, onRegister) }
+            state.account?.let { AccountCard(it, accountActions) }
             HourCard(state, onEarlier, onLater)
             MorningDocketCard(state.reminderOn, state.reminderTime, onReminderOn, onReminderTime)
             ThemeCard(state.theme, onTheme)

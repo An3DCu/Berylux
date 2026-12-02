@@ -253,6 +253,24 @@ class FakeAccountRepository(override val available: Boolean = true, signedInAs: 
         return reply(email)
     }
 
+    /** Like the network layer: the tokens go whatever the server says. */
+    override suspend fun signOut(): AccountResult {
+        hold?.await()
+        email.value = null
+        return AccountResult.Done
+    }
+
+    /** Every password delete was called with, in order. */
+    val deletes = mutableListOf<String>()
+
+    /** A done delete, or a refresh token that stopped working, leaves the phone a guest. */
+    override suspend fun deleteAccount(password: String): AccountResult {
+        deletes += password
+        hold?.await()
+        if (answer == AccountResult.Done || answer == AccountResult.SignedOut) email.value = null
+        return answer
+    }
+
     private suspend fun reply(sent: String): AccountResult {
         hold?.await()
         if (answer == AccountResult.Done) email.value = sent

@@ -18,4 +18,8 @@ internal class NetworkAccountRepository @Inject constructor(
     override suspend fun register(account: NewAccount): AccountResult = source.register(account)
 
     override suspend fun signIn(email: String, password: String): AccountResult = source.logIn(email, password)
+
+    override suspend fun signOut(): AccountResult = source.logOut()
+
+    override suspend fun deleteAccount(password: String): AccountResult = source.deleteAccount(password)
 }
