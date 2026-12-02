@@ -13,8 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -29,8 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentType
@@ -55,6 +51,10 @@ import com.anadcurukovic.berylux.core.designsystem.component.StampOutlineButton
 import com.anadcurukovic.berylux.core.designsystem.hud
 import com.anadcurukovic.berylux.core.model.FieldProblem
 import com.anadcurukovic.berylux.core.model.SignedInBy
+import com.anadcurukovic.berylux.core.ui.PasswordEye
+import com.anadcurukovic.berylux.core.ui.noConnectionLine
+import com.anadcurukovic.berylux.core.ui.serverTroubleLine
+import com.anadcurukovic.berylux.core.ui.tooManyTriesLine
 
 /** The fields' text, from the ViewModel's Compose state. */
 data class CredentialsText(val email: String = "", val password: String = "", val confirm: String = "")
@@ -238,17 +238,7 @@ private fun PasswordField(
         isError = problem != null,
         supportingText = problem?.let { { Text(it) } },
         visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
-        trailingIcon = {
-            IconButton(onClick = { shown = !shown }) {
-                Icon(
-                    painter = painterResource(if (shown) R.drawable.ic_eye_off else R.drawable.ic_eye),
-                    contentDescription = stringResource(
-                        if (shown) R.string.credentials_hide_password else R.string.credentials_show_password,
-                    ),
-                    tint = Berylux.colors.inkFaded,
-                )
-            }
-        },
+        trailingIcon = { PasswordEye(shown, onToggle = { shown = !shown }, tint = Berylux.colors.inkFaded) },
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Password,
             imeAction = if (last) ImeAction.Done else ImeAction.Next,
@@ -276,12 +266,9 @@ private fun ErrorLine(error: FormError) {
     val line = when (error) {
         FormError.WrongCredentials -> stringResource(R.string.credentials_wrong)
         FormError.EmailUnavailable -> stringResource(R.string.credentials_unavailable)
-        is FormError.TooManyTries -> stringResource(
-            R.string.credentials_too_many,
-            waitText(Wait.of(error.waitSeconds)),
-        )
-        FormError.NoConnection -> stringResource(R.string.credentials_no_connection)
-        FormError.ServerTrouble -> stringResource(R.string.credentials_server_trouble)
+        is FormError.TooManyTries -> tooManyTriesLine(error.waitSeconds)
+        FormError.NoConnection -> noConnectionLine()
+        FormError.ServerTrouble -> serverTroubleLine()
         FormError.ProfileTurnedBack -> stringResource(R.string.credentials_profile_turned_back)
         FormError.LocalNetworkDenied -> stringResource(R.string.credentials_local_network_denied)
     }
@@ -293,18 +280,6 @@ private fun ErrorLine(error: FormError) {
             .padding(top = 8.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
     )
-}
-
-@Composable
-private fun waitText(wait: Wait): String {
-    val hours = pluralStringResource(R.plurals.credentials_wait_hours, wait.hours.toInt(), wait.hours)
-    val minutes = pluralStringResource(R.plurals.credentials_wait_minutes, wait.minutes.toInt(), wait.minutes)
-    return when {
-        wait.aMinute -> stringResource(R.string.credentials_wait_a_minute)
-        wait.hours == 0L -> minutes
-        wait.minutes == 0L -> hours
-        else -> stringResource(R.string.credentials_wait_hours_minutes, hours, minutes)
-    }
 }
 
 /** Ink on the paper, and a problem in the stamp's red. Everything fades while the form waits. */

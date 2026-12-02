@@ -133,6 +133,12 @@ interface AccountRepository {
     suspend fun register(account: NewAccount): AccountResult
 
     suspend fun signIn(email: String, password: String): AccountResult
+
+    /** Ends this phone's chain on the server and forgets the tokens, even with no connection. */
+    suspend fun signOut(): AccountResult
+
+    /** Deletes the account on the server. The phone keeps everything and plays on as a guest. */
+    suspend fun deleteAccount(password: String): AccountResult
 }
 
 /** The clock and the time zone, behind an interface so tests can set the time. */

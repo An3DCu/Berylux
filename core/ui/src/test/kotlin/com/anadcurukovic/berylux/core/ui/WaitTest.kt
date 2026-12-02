@@ -1,4 +1,4 @@
-package com.anadcurukovic.berylux.feature.account
+package com.anadcurukovic.berylux.core.ui
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test

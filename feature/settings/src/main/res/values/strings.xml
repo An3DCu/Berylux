@@ -10,6 +10,22 @@
     <string name="settings_account_kept">Everything still lives on this phone.</string>
     <string name="settings_account_registered">Your file is on record.</string>
     <string name="settings_account_welcome_back">Signed in. Welcome back, detective.</string>
+    <string name="settings_account_sign_out">Sign out</string>
+    <string name="settings_account_delete">Delete account</string>
+    <string name="settings_account_signed_out">Signed out. Your file stays on this phone.</string>
+    <string name="settings_account_deleted">The account is gone. Your file stays on this phone.</string>
+    <string name="settings_account_signed_out_by_headquarters">Headquarters signed this phone out. Your file stays here.</string>
+
+    <string name="settings_sign_out_title">Sign out of headquarters?</string>
+    <string name="settings_sign_out_text">Everything on this phone stays. You play on as a guest.</string>
+    <string name="settings_sign_out_dismiss">Not yet</string>
+
+    <string name="settings_delete_title">Delete the account?</string>
+    <string name="settings_delete_text">Headquarters deletes the account and everything in it. This phone keeps its own copy and plays on as a guest.</string>
+    <string name="settings_delete_password">Password</string>
+    <string name="settings_delete_dismiss">Keep it</string>
+    <string name="settings_delete_password_missing">Write a password.</string>
+    <string name="settings_delete_wrong">That password doesn\'t match the files.</string>
 
     <string name="settings_hour_title">The day starts at</string>
     <!-- For TalkBack on the − and + buttons. -->

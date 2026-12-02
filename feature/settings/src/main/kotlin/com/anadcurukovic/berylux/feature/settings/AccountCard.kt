@@ -2,6 +2,7 @@ package com.anadcurukovic.berylux.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,24 +18,19 @@ import com.anadcurukovic.berylux.core.designsystem.hud
 
 /**
  * The Account card, at the top of Settings. A guest gets Sign in and Register, each opening its
- * own tab. A signed-in phone shows the email it signed in with.
+ * own tab. A signed-in phone shows its email above Sign out and Delete account.
  */
 @Composable
-internal fun AccountCard(card: AccountState, onSignIn: () -> Unit, onRegister: () -> Unit) {
+internal fun AccountCard(card: AccountState, actions: AccountCardActions) {
     val colors = Berylux.colors
     CaseCard {
         Text(stringResource(R.string.settings_account_title), style = BeryluxType.Title)
         val email = card.email
         if (email == null) {
             Text(stringResource(R.string.settings_account_guest), style = BeryluxType.Text, color = colors.inkFaded)
-            // At the left, like the other buttons in Settings.
-            FlowRow(
-                modifier = Modifier.padding(top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                StampButton(stringResource(R.string.settings_account_sign_in), onClick = onSignIn)
-                StampOutlineButton(stringResource(R.string.settings_account_register), onClick = onRegister)
+            CardButtons {
+                StampButton(stringResource(R.string.settings_account_sign_in), onClick = actions.onSignIn)
+                StampOutlineButton(stringResource(R.string.settings_account_register), onClick = actions.onRegister)
             }
         } else {
             Text(
@@ -43,6 +39,29 @@ internal fun AccountCard(card: AccountState, onSignIn: () -> Unit, onRegister: (
                 color = colors.stamp,
             )
             Text(stringResource(R.string.settings_account_kept), style = BeryluxType.Text, color = colors.inkFaded)
+            CardButtons {
+                StampOutlineButton(stringResource(R.string.settings_account_sign_out), onClick = actions.onSignOut)
+                StampOutlineButton(stringResource(R.string.settings_account_delete), onClick = actions.onDelete)
+            }
         }
     }
+}
+
+/** What the Account card's buttons do. */
+data class AccountCardActions(
+    val onSignIn: () -> Unit = {},
+    val onRegister: () -> Unit = {},
+    val onSignOut: () -> Unit = {},
+    val onDelete: () -> Unit = {},
+)
+
+/** The card's buttons at the left, like the other buttons in Settings. */
+@Composable
+private fun CardButtons(content: @Composable FlowRowScope.() -> Unit) {
+    FlowRow(
+        modifier = Modifier.padding(top = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
 }
