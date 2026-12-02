@@ -25,14 +25,15 @@ build-logic/       convention plugins shared by every module
 core/
   model/           plain Kotlin models
   domain/          the rules and the repository interfaces, no Android code
-  data/            repositories on top of Room and DataStore
+  data/            repositories on top of Room, DataStore and the API
   database/        Room tables, DAOs, the seed and the exported schema
   datastore/       settings
+  network/         the API client, its tokens sealed with the Android Keystore
   navigation/      route keys, back stacks, the navigator, the links into the app
   designsystem/    colors, type, shapes, and the drawn gems, sign, stamp and grain
   ui/              shared screen pieces
   testing/         fakes for every repository
-feature/           today, tracker, catalog, editor, progress, rivals, profile, settings
+feature/           today, tracker, catalog, editor, progress, rivals, profile, settings, account
 widget/            the two home screen widgets, drawn with Glance
 ```
 

@@ -39,3 +39,7 @@ data object ProfileRoute : NavKey
 
 @Serializable
 data object SettingsRoute : NavKey
+
+/** Sign in and register, from the Account card in Settings. [register] opens on the Register tab. */
+@Serializable
+data class CredentialsRoute(val register: Boolean = false) : NavKey

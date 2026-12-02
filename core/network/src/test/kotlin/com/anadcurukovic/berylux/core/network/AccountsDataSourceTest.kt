@@ -277,4 +277,43 @@ class AccountsDataSourceTest {
         assertThat(tokens.current()).isNull()
         assertThat(accounts.signedIn.first()).isFalse()
     }
+
+    @Test
+    fun `signing in keeps the email sealed beside the tokens`() = runBlocking {
+        assertThat(accounts.signedInAs.first()).isNull()
+        server.enqueue(pair("access-1", "refresh-1"))
+
+        assertThat(accounts.logIn("player@example.com", "correct horse battery")).isEqualTo(AccountResult.Done)
+
+        assertThat(accounts.signedInAs.first()).isEqualTo("player@example.com")
+        val stored = file.state.value.asMap().values.joinToString()
+        assertThat(stored).doesNotContain("player@example.com")
+    }
+
+    @Test
+    fun `register keeps the email it registered`() = runBlocking {
+        server.enqueue(pair("access-1", "refresh-1"))
+
+        accounts.register(guest)
+
+        assertThat(accounts.signedInAs.first()).isEqualTo("player@example.com")
+    }
+
+    @Test
+    fun `a refresh keeps the email, and log out forgets it with the tokens`() = runBlocking {
+        server.enqueue(pair("access-1", "refresh-1"))
+        accounts.logIn("player@example.com", "correct horse battery")
+        // A signed-in call turned away, refreshed, then answered: the pair changes, the email stays.
+        server.enqueue(answer(401))
+        server.enqueue(pair("access-2", "refresh-2"))
+        server.enqueue(problem(401, "Wrong password"))
+        accounts.deleteAccount("not it")
+        assertThat(tokens.current()).isEqualTo(Tokens("access-2", "refresh-2"))
+        assertThat(accounts.signedInAs.first()).isEqualTo("player@example.com")
+
+        server.enqueue(answer(204))
+        accounts.logOut()
+
+        assertThat(accounts.signedInAs.first()).isNull()
+    }
 }

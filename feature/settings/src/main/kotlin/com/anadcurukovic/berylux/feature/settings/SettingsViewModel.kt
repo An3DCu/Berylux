@@ -3,15 +3,19 @@ package com.anadcurukovic.berylux.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anadcurukovic.berylux.core.domain.ChangeDayStartHourUseCase
+import com.anadcurukovic.berylux.core.domain.repository.AccountRepository
 import com.anadcurukovic.berylux.core.domain.repository.SettingsRepository
 import com.anadcurukovic.berylux.core.domain.repository.TimeSource
 import com.anadcurukovic.berylux.core.model.MotionMode
 import com.anadcurukovic.berylux.core.model.ThemeMode
 import com.anadcurukovic.berylux.core.model.UserSettings
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -33,6 +37,7 @@ sealed interface SettingsUiState {
         val motion: MotionMode,
         val reminderOn: Boolean,
         val reminderTime: LocalTime,
+        val account: AccountState? = null,
     ) : SettingsUiState {
         /** The hour the − and + buttons move from: the waiting one, if there is one. */
         val shownHour: Int get() = pendingHour ?: hour
@@ -41,15 +46,29 @@ sealed interface SettingsUiState {
     data object Error : SettingsUiState
 }
 
-/** The start hour, the morning docket, the theme, the grain and scanlines, and motion. Every change is kept at once. */
+/**
+ * The Account card: [email] is who the phone signed in as, null for a guest. The card is null,
+ * and hidden, in a build without a server.
+ */
+data class AccountState(val email: String?)
+
+/**
+ * The account, the start hour, the morning docket, the theme, the grain and scanlines, and motion.
+ * Every change is kept at once.
+ */
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val changeDayStartHour: ChangeDayStartHourUseCase,
     private val time: TimeSource,
+    accounts: AccountRepository,
 ) : ViewModel() {
-    val uiState: StateFlow<SettingsUiState> = settings.settings
-        .map { content(it) as SettingsUiState }
+    private val account: Flow<AccountState?> =
+        if (accounts.available) accounts.signedInAs.map(::AccountState) else flowOf(null)
+
+    val uiState: StateFlow<SettingsUiState> = combine(settings.settings, account) { userSettings, card ->
+        content(userSettings).copy(account = card) as SettingsUiState
+    }
         .catch { emit(SettingsUiState.Error) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsUiState.Loading)
 

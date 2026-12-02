@@ -4,6 +4,7 @@ import com.anadcurukovic.berylux.core.domain.ChangeDayStartHourUseCase
 import com.anadcurukovic.berylux.core.model.MotionMode
 import com.anadcurukovic.berylux.core.model.ThemeMode
 import com.anadcurukovic.berylux.core.model.UserSettings
+import com.anadcurukovic.berylux.core.testing.FakeAccountRepository
 import com.anadcurukovic.berylux.core.testing.FakeSettingsRepository
 import com.anadcurukovic.berylux.core.testing.FakeTimeSource
 import com.anadcurukovic.berylux.core.testing.MainDispatcherRule
@@ -23,9 +24,12 @@ class SettingsViewModelTest {
 
     private val time = FakeTimeSource()
     private val settings = FakeSettingsRepository()
+    private val accounts = FakeAccountRepository(available = false)
 
     // Built lazily: the main dispatcher rule has to be in place first.
-    private val viewModel by lazy { SettingsViewModel(settings, ChangeDayStartHourUseCase(settings, time), time) }
+    private val viewModel by lazy {
+        SettingsViewModel(settings, ChangeDayStartHourUseCase(settings, time), time, accounts)
+    }
 
     private fun TestScope.keepCollecting() {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
@@ -104,5 +108,24 @@ class SettingsViewModelTest {
         viewModel.onMotion(MotionMode.REDUCED)
         assertThat(settings.settings.first().motion).isEqualTo(MotionMode.REDUCED)
         assertThat(content().motion).isEqualTo(MotionMode.REDUCED)
+    }
+
+    @Test
+    fun `a build without a server has no Account card`() = runTest {
+        keepCollecting()
+        assertThat(content().account).isNull()
+    }
+
+    @Test
+    fun `the Account card shows a guest, then the email the phone signed in with`() = runTest {
+        val accounts = FakeAccountRepository(available = true)
+        val viewModel = SettingsViewModel(settings, ChangeDayStartHourUseCase(settings, time), time, accounts)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        val account = { (viewModel.uiState.value as SettingsUiState.Content).account }
+        assertThat(account()).isEqualTo(AccountState(email = null))
+
+        accounts.signIn("player@example.com", "correct horse battery")
+
+        assertThat(account()).isEqualTo(AccountState(email = "player@example.com"))
     }
 }

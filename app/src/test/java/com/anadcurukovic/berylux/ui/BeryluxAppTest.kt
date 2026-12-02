@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -252,6 +253,23 @@ class BeryluxAppTest {
         assertOn("Personnel file")
         pressBack()
         assertOn("Daily case")
+    }
+
+    @Test
+    fun theAccountCardOpensRegisterOnItsOwnTab() {
+        startAs("Sam")
+        compose.onNode(hasContentDescription("Open your profile")).performClick()
+        assertOn("Personnel file")
+        tap("Settings")
+        waitForText("Playing as a guest. Everything stays on this phone.")
+        tap("Register")
+        assertOn("Credentials")
+        // Register's tab is the open one, with its line and the confirm field.
+        compose.waitUntilAtLeastOneExists(hasText("Register") and isSelected(), timeoutMillis = 5_000)
+        waitForText("Your name, sigil and start hour go on the new file.")
+        waitForText("CONFIRM PASSWORD")
+        pressBack()
+        assertOn("Settings")
     }
 
     @Test
