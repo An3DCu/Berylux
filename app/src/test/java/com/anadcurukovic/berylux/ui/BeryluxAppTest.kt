@@ -273,6 +273,37 @@ class BeryluxAppTest {
     }
 
     @Test
+    fun theArrowBesideAHeadingGoesBack() {
+        startAs("Sam")
+        compose.onNode(hasContentDescription("Open your profile")).performClick()
+        assertOn("Personnel file")
+        tap("Settings")
+        assertOn("Settings")
+
+        compose.onNode(hasContentDescription("Back")).performClick()
+
+        assertOn("Personnel file")
+    }
+
+    @Test
+    fun tappingTheOpenTabGoesToItsFirstScreen() {
+        startAs("Sam")
+        compose.onNode(hasContentDescription("Open your profile")).performClick()
+        assertOn("Personnel file")
+        tap("Settings")
+        assertOn("Settings")
+
+        // Another tab and back keeps the place.
+        tap("Cases")
+        tap("Today")
+        assertOn("Settings")
+
+        // The open tab again goes to its first screen.
+        tap("Today")
+        assertOn("Daily case")
+    }
+
+    @Test
     fun filingANewNameShowsItOnToday() {
         startAs("Sam")
         compose.onNode(hasContentDescription("Open your profile")).performClick()

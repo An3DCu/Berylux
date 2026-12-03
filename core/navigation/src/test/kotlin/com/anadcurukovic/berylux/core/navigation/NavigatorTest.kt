@@ -81,12 +81,37 @@ class NavigatorTest {
     }
 
     @Test
-    fun `tapping the tab you're on keeps your place`() {
+    fun `navigating to the tab you're on keeps your place`() {
         val nav = navigator()
         nav.navigate(CatalogRoute)
         nav.navigate(CategoryRoute(2))
         nav.navigate(CatalogRoute)
         assertThat(nav.state.currentKey).isEqualTo(CategoryRoute(2))
+    }
+
+    @Test
+    fun `tapping the open tab goes back to its first screen`() {
+        val nav = navigator()
+        nav.navigate(ProfileRoute)
+        nav.navigate(SettingsRoute)
+
+        nav.selectTab(TodayRoute)
+
+        assertThat(nav.state.currentKey).isEqualTo(TodayRoute)
+        assertThat(nav.stack(TodayRoute)).containsExactly(TodayRoute)
+    }
+
+    @Test
+    fun `tapping another tab keeps each tab's place`() {
+        val nav = navigator()
+        nav.navigate(ProfileRoute)
+        nav.navigate(SettingsRoute)
+
+        nav.selectTab(CasesRoute)
+        nav.selectTab(TodayRoute)
+
+        assertThat(nav.state.currentKey).isEqualTo(SettingsRoute)
+        assertThat(nav.stack(TodayRoute)).containsExactly(TodayRoute, ProfileRoute, SettingsRoute).inOrder()
     }
 
     @Test(expected = IllegalArgumentException::class)

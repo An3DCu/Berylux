@@ -14,6 +14,7 @@ fun EntryProviderScope<NavKey>.settingsEntries(
     onOpenCredentials: (register: Boolean) -> Unit,
     signedInBy: () -> SignedInBy?,
     onSignedInSeen: () -> Unit,
+    onBack: () -> Unit,
 ) {
     entry<SettingsRoute> {
         SettingsScreen(
@@ -21,6 +22,7 @@ fun EntryProviderScope<NavKey>.settingsEntries(
             onRegister = { onOpenCredentials(true) },
             signedInBy = signedInBy,
             onSignedInSeen = onSignedInSeen,
+            onBack = onBack,
         )
     }
 }

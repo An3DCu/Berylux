@@ -66,4 +66,7 @@
     <string name="core_ui_wait_hours_minutes">%1$s %2$s</string>
     <string name="core_ui_no_connection">Can\'t reach headquarters. Check the connection.</string>
     <string name="core_ui_server_trouble">Headquarters sent back something odd. Try again later.</string>
+
+    <!-- For TalkBack on the arrow beside a heading. -->
+    <string name="core_ui_back">Back</string>
 </resources>

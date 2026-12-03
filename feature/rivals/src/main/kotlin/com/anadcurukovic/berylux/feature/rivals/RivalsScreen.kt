@@ -22,8 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -36,15 +34,20 @@ import com.anadcurukovic.berylux.core.designsystem.hud
 import com.anadcurukovic.berylux.core.domain.BoardRow
 import com.anadcurukovic.berylux.core.domain.RivalBoard
 import com.anadcurukovic.berylux.core.model.Rival
+import com.anadcurukovic.berylux.core.ui.ScreenHeading
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 /** The rivals board, stateful. */
 @Composable
-fun RivalsScreen(modifier: Modifier = Modifier, viewModel: RivalsViewModel = hiltViewModel()) {
+fun RivalsScreen(
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+    viewModel: RivalsViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    Scaffold(modifier = modifier) { padding -> RivalsContent(state, contentPadding = padding) }
+    Scaffold(modifier = modifier) { padding -> RivalsContent(state, onBack = onBack, contentPadding = padding) }
 }
 
 /** The rivals board, stateless. */
@@ -52,6 +55,7 @@ fun RivalsScreen(modifier: Modifier = Modifier, viewModel: RivalsViewModel = hil
 fun RivalsContent(
     state: RivalsUiState,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(),
 ) {
     when (state) {
@@ -71,7 +75,7 @@ fun RivalsContent(
             ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item { Header(state.board) }
+            item { Header(state.board, onBack) }
             itemsIndexed(state.board.rows, key = { _, row -> row.rival?.name ?: "you" }) { index, row ->
                 BoardRowCard(place = index + 1, row = row)
             }
@@ -80,16 +84,12 @@ fun RivalsContent(
 }
 
 @Composable
-private fun Header(board: RivalBoard) {
+private fun Header(board: RivalBoard, onBack: (() -> Unit)?) {
     val formatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
     val size = board.rows.size
     val colors = Berylux.colors
     Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = stringResource(R.string.rivals_title),
-            style = BeryluxType.Heading,
-            modifier = Modifier.semantics { heading() },
-        )
+        ScreenHeading(stringResource(R.string.rivals_title), onBack = onBack)
         Text(
             stringResource(R.string.rivals_week, formatter.format(board.weekStart)),
             style = BeryluxType.Text,

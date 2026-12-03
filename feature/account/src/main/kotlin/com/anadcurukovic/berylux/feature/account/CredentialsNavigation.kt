@@ -6,8 +6,8 @@ import com.anadcurukovic.berylux.core.model.SignedInBy
 import com.anadcurukovic.berylux.core.navigation.CredentialsRoute
 
 /** Sign in and register. [onDone] leaves once the phone is signed in, saying how. */
-fun EntryProviderScope<NavKey>.credentialsEntries(onDone: (SignedInBy) -> Unit) {
+fun EntryProviderScope<NavKey>.credentialsEntries(onDone: (SignedInBy) -> Unit, onBack: () -> Unit) {
     entry<CredentialsRoute> { key ->
-        CredentialsScreen(openOnRegister = key.register, onDone = onDone)
+        CredentialsScreen(openOnRegister = key.register, onDone = onDone, onBack = onBack)
     }
 }

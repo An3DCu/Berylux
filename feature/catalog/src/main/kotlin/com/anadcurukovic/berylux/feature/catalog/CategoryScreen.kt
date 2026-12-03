@@ -24,8 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -43,6 +41,7 @@ import com.anadcurukovic.berylux.core.model.Category
 import com.anadcurukovic.berylux.core.model.CategoryKind
 import com.anadcurukovic.berylux.core.model.Challenge
 import com.anadcurukovic.berylux.core.model.Difficulty
+import com.anadcurukovic.berylux.core.ui.ScreenHeading
 import com.anadcurukovic.berylux.core.ui.label
 
 /** One category, stateful. Its ViewModel is made for [categoryId]. */
@@ -52,6 +51,7 @@ fun CategoryScreen(
     onNewChallenge: () -> Unit,
     onEditChallenge: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
     viewModel: CategoryViewModel = hiltViewModel<CategoryViewModel, CategoryViewModel.Factory>(
         creationCallback = { factory -> factory.create(categoryId) },
     ),
@@ -91,6 +91,7 @@ fun CategoryScreen(
             onDifficulty = viewModel::onDifficulty,
             onTake = viewModel::onTake,
             onEdit = onEditChallenge,
+            onBack = onBack,
             contentPadding = padding,
         )
     }
@@ -104,6 +105,7 @@ fun CategoryContent(
     onTake: (ChallengeUi) -> Unit,
     onEdit: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(),
 ) {
     when (state) {
@@ -123,7 +125,7 @@ fun CategoryContent(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { Header(state) }
+            item { Header(state, onBack) }
             if (!state.isMyCases) {
                 item { Filters(state.difficulty, onDifficulty) }
             }
@@ -144,13 +146,9 @@ fun CategoryContent(
 }
 
 @Composable
-private fun Header(state: CategoryUiState.Content) {
+private fun Header(state: CategoryUiState.Content, onBack: (() -> Unit)?) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = state.category.name,
-            style = BeryluxType.Heading,
-            modifier = Modifier.semantics { heading() },
-        )
+        ScreenHeading(state.category.name, onBack = onBack)
         Text(state.category.description, style = BeryluxType.Text)
         if (state.isMyCases) Note(stringResource(R.string.category_my_cases_note))
     }

@@ -137,24 +137,28 @@ private fun BeryluxTabs(appViewModel: AppViewModel, modifier: Modifier = Modifie
             onOpenCategory = { navigator.navigate(CategoryRoute(it)) },
             onNewChallenge = { navigator.navigate(EditorRoute()) },
             onEditChallenge = { navigator.navigate(EditorRoute(it)) },
+            onBack = { navigator.goBack() },
         )
         editorEntries(onDone = { navigator.goBack() })
         progressEntries(
             onOpenRivals = { navigator.navigate(RivalsRoute) },
             onOpenFileRoom = { navigator.navigate(FileRoomRoute) },
+            onBack = { navigator.goBack() },
         )
-        rivalsEntries()
+        rivalsEntries(onBack = { navigator.goBack() })
         profileEntries(onOpenSettings = { navigator.navigate(SettingsRoute) }, onDone = { navigator.goBack() })
         settingsEntries(
             onOpenCredentials = { register -> navigator.navigate(CredentialsRoute(register)) },
             signedInBy = { signedInBy },
             onSignedInSeen = { signedInBy = null },
+            onBack = { navigator.goBack() },
         )
         credentialsEntries(
             onDone = { how ->
                 signedInBy = how
                 navigator.goBack()
             },
+            onBack = { navigator.goBack() },
         )
     }
 
@@ -164,7 +168,7 @@ private fun BeryluxTabs(appViewModel: AppViewModel, modifier: Modifier = Modifie
             tabs.forEach { tab ->
                 item(
                     selected = tab.route == state.topLevelRoute,
-                    onClick = { navigator.navigate(tab.route) },
+                    onClick = { navigator.selectTab(tab.route) },
                     icon = {
                         BadgedBox(badge = { if (tab == TopLevelTab.PROGRESS && hasNewAchievements) Badge() }) {
                             Icon(painterResource(tab.icon), contentDescription = null)
