@@ -28,8 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -42,6 +40,7 @@ import com.anadcurukovic.berylux.core.designsystem.component.StampButton
 import com.anadcurukovic.berylux.core.designsystem.component.StampOutlineButton
 import com.anadcurukovic.berylux.core.domain.ChallengeProblem
 import com.anadcurukovic.berylux.core.domain.ChallengeRules
+import com.anadcurukovic.berylux.core.ui.ScreenHeading
 
 /** The editor, stateful. Its ViewModel is made for [challengeId], null for a new challenge. */
 @Composable
@@ -49,6 +48,7 @@ fun EditorScreen(
     challengeId: Long?,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
     viewModel: EditorViewModel = hiltViewModel<EditorViewModel, EditorViewModel.Factory>(
         creationCallback = { factory -> factory.create(challengeId) },
     ),
@@ -75,6 +75,7 @@ fun EditorScreen(
             onDescriptionChange = viewModel::onDescriptionChange,
             onSave = viewModel::onSave,
             onDelete = viewModel::onDelete,
+            onBack = onBack,
             contentPadding = padding,
         )
     }
@@ -93,6 +94,7 @@ fun EditorContent(
     onSave: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(),
 ) {
     when (state) {
@@ -108,6 +110,7 @@ fun EditorContent(
             onDescriptionChange,
             onSave,
             onDelete,
+            onBack,
             modifier.padding(contentPadding),
         )
     }
@@ -120,16 +123,16 @@ private fun Form(
     onDescriptionChange: (String) -> Unit,
     onSave: () -> Unit,
     onDelete: () -> Unit,
+    onBack: (() -> Unit)?,
     modifier: Modifier,
 ) {
     Column(
         modifier = modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
+        ScreenHeading(
             text = stringResource(if (state.isNew) R.string.editor_new_title else R.string.editor_edit_title),
-            style = BeryluxType.Heading,
-            modifier = Modifier.semantics { heading() },
+            onBack = onBack,
         )
         Text(
             text = stringResource(R.string.editor_note),

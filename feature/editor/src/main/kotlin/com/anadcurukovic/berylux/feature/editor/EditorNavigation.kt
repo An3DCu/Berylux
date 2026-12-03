@@ -7,6 +7,6 @@ import com.anadcurukovic.berylux.core.navigation.EditorRoute
 /** The editor for custom challenges. [onDone] leaves it after a save or a delete. */
 fun EntryProviderScope<NavKey>.editorEntries(onDone: () -> Unit) {
     entry<EditorRoute> { key ->
-        EditorScreen(challengeId = key.challengeId, onDone = onDone)
+        EditorScreen(challengeId = key.challengeId, onDone = onDone, onBack = onDone)
     }
 }

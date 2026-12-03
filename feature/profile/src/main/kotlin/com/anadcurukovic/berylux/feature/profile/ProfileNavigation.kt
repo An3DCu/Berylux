@@ -7,6 +7,6 @@ import com.anadcurukovic.berylux.core.navigation.ProfileRoute
 /** The player's personnel file. Settings open from here; filing it goes back. */
 fun EntryProviderScope<NavKey>.profileEntries(onOpenSettings: () -> Unit, onDone: () -> Unit) {
     entry<ProfileRoute> {
-        ProfileScreen(onOpenSettings = onOpenSettings, onDone = onDone)
+        ProfileScreen(onOpenSettings = onOpenSettings, onDone = onDone, onBack = onDone)
     }
 }

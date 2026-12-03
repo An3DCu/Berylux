@@ -7,11 +7,15 @@ import com.anadcurukovic.berylux.core.navigation.ProgressRoute
 import com.anadcurukovic.berylux.feature.progress.fileroom.FileRoomScreen
 
 /** Progress: rank, streak, achievements, and the ways to the rivals and the file room. */
-fun EntryProviderScope<NavKey>.progressEntries(onOpenRivals: () -> Unit, onOpenFileRoom: () -> Unit) {
+fun EntryProviderScope<NavKey>.progressEntries(
+    onOpenRivals: () -> Unit,
+    onOpenFileRoom: () -> Unit,
+    onBack: () -> Unit,
+) {
     entry<ProgressRoute> {
         ProgressScreen(onOpenRivals = onOpenRivals, onOpenFileRoom = onOpenFileRoom)
     }
     entry<FileRoomRoute> {
-        FileRoomScreen()
+        FileRoomScreen(onBack = onBack)
     }
 }

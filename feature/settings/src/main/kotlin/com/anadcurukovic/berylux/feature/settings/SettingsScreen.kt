@@ -33,7 +33,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -52,6 +51,7 @@ import com.anadcurukovic.berylux.core.model.MotionMode
 import com.anadcurukovic.berylux.core.model.SignedInBy
 import com.anadcurukovic.berylux.core.model.ThemeMode
 import com.anadcurukovic.berylux.core.model.UserSettings
+import com.anadcurukovic.berylux.core.ui.ScreenHeading
 import kotlinx.coroutines.flow.filterNotNull
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -67,6 +67,7 @@ fun SettingsScreen(
     onRegister: () -> Unit = {},
     signedInBy: () -> SignedInBy? = { null },
     onSignedInSeen: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
     account: AccountActionsViewModel = hiltViewModel(),
 ) {
@@ -116,6 +117,7 @@ fun SettingsScreen(
             onMotion = viewModel::onMotion,
             onReminderOn = viewModel::onReminderOn,
             onReminderTime = viewModel::onReminderTime,
+            onBack = onBack,
             contentPadding = padding,
         )
     }
@@ -151,6 +153,7 @@ fun SettingsContent(
     onReminderOn: (Boolean) -> Unit = {},
     onReminderTime: (LocalTime) -> Unit = {},
     accountActions: AccountCardActions = AccountCardActions(),
+    onBack: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(),
 ) {
     when (state) {
@@ -168,11 +171,7 @@ fun SettingsContent(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                text = stringResource(R.string.settings_heading),
-                style = BeryluxType.Heading,
-                modifier = Modifier.semantics { heading() },
-            )
+            ScreenHeading(stringResource(R.string.settings_heading), onBack = onBack)
             state.account?.let { AccountCard(it, accountActions) }
             HourCard(state, onEarlier, onLater)
             MorningDocketCard(state.reminderOn, state.reminderTime, onReminderOn, onReminderTime)

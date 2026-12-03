@@ -3,8 +3,8 @@ package com.anadcurukovic.berylux.core.navigation
 import androidx.navigation3.runtime.NavKey
 
 /**
- * Every navigation event goes through here. Screens get callbacks, never the navigator itself,
- * so they stay previewable and testable.
+ * Every navigation event goes through here. Screens get callbacks, never the navigator itself.
+ * They stay previewable and testable.
  *
  * @param keepTabHistory when true, switching tabs keeps each tab's own back stack. When false,
  * a tab always opens at its root.
@@ -21,6 +21,15 @@ class Navigator(
         } else {
             state.backStacks.getValue(state.topLevelRoute).add(route)
         }
+    }
+
+    /**
+     * A tap on a tab in the bar. The open tab goes back to its first screen. Another tab opens
+     * where it was left, like [navigate].
+     */
+    fun selectTab(route: NavKey) {
+        require(route in state.backStacks.keys) { "$route isn't a tab" }
+        if (route == state.topLevelRoute) resetToRoot(route) else navigate(route)
     }
 
     /** Opens the tab [route] at its first screen, whatever was stacked on it. For the morning docket. */

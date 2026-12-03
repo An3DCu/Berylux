@@ -7,8 +7,8 @@ import androidx.sqlite.execSQL
 
 /**
  * Version 1 to 2:
- * - Deleting a custom challenge now deletes its cases. SQLite can't change a foreign key in place,
- *   so the cases table is copied into a new one with the new key, then swapped in.
+ * - Deleting a custom challenge now deletes its cases. SQLite can't change a foreign key in place.
+ *   The cases table is copied into a new one with the new key, then swapped in.
  * - The "My cases" category is added for the player's own challenges.
  *
  * The SQL matches the exported schema in `schemas/.../2.json`; the migration test checks it.

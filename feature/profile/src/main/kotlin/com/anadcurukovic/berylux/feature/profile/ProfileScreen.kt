@@ -29,8 +29,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -48,6 +46,7 @@ import com.anadcurukovic.berylux.core.domain.NameProblem
 import com.anadcurukovic.berylux.core.domain.NameRules
 import com.anadcurukovic.berylux.core.domain.RankRules
 import com.anadcurukovic.berylux.core.model.Profile
+import com.anadcurukovic.berylux.core.ui.ScreenHeading
 import com.anadcurukovic.berylux.core.ui.SigilAvatar
 import com.anadcurukovic.berylux.core.ui.label
 import java.time.Instant
@@ -60,6 +59,7 @@ fun ProfileScreen(
     onOpenSettings: () -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val flowState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -81,6 +81,7 @@ fun ProfileScreen(
             onDrawAnother = viewModel::onDrawAnother,
             onSave = viewModel::onSave,
             onOpenSettings = onOpenSettings,
+            onBack = onBack,
             contentPadding = padding,
         )
     }
@@ -96,6 +97,7 @@ fun ProfileContent(
     onSave: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(),
 ) {
     when (state) {
@@ -114,11 +116,7 @@ fun ProfileContent(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                text = stringResource(R.string.profile_heading),
-                style = BeryluxType.Heading,
-                modifier = Modifier.semantics { heading() },
-            )
+            ScreenHeading(stringResource(R.string.profile_heading), onBack = onBack)
             FileCard(state, name, onNameChange, onDrawAnother, onSave)
             StampOutlineButton(
                 text = stringResource(R.string.profile_settings),

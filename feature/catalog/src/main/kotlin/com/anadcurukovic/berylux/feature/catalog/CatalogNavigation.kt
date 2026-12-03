@@ -10,6 +10,7 @@ fun EntryProviderScope<NavKey>.catalogEntries(
     onOpenCategory: (categoryId: Long) -> Unit,
     onNewChallenge: () -> Unit,
     onEditChallenge: (challengeId: Long) -> Unit,
+    onBack: () -> Unit,
 ) {
     entry<CatalogRoute> {
         CatalogScreen(onOpenCategory = onOpenCategory)
@@ -19,6 +20,7 @@ fun EntryProviderScope<NavKey>.catalogEntries(
             categoryId = key.categoryId,
             onNewChallenge = onNewChallenge,
             onEditChallenge = onEditChallenge,
+            onBack = onBack,
         )
     }
 }

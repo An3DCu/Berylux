@@ -41,15 +41,20 @@ import com.anadcurukovic.berylux.core.model.Category
 import com.anadcurukovic.berylux.core.model.CategoryKind
 import com.anadcurukovic.berylux.core.model.Challenge
 import com.anadcurukovic.berylux.core.model.Difficulty
+import com.anadcurukovic.berylux.core.ui.ScreenHeading
 import com.anadcurukovic.berylux.feature.progress.R
 import java.time.Instant
 import java.time.LocalDate
 
 /** The file room, stateful. */
 @Composable
-fun FileRoomScreen(modifier: Modifier = Modifier, viewModel: FileRoomViewModel = hiltViewModel()) {
+fun FileRoomScreen(
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+    viewModel: FileRoomViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    Scaffold(modifier = modifier) { padding -> FileRoomContent(state, contentPadding = padding) }
+    Scaffold(modifier = modifier) { padding -> FileRoomContent(state, onBack = onBack, contentPadding = padding) }
 }
 
 /** The file room, stateless: three panels of case paper on the desk. */
@@ -57,6 +62,7 @@ fun FileRoomScreen(modifier: Modifier = Modifier, viewModel: FileRoomViewModel =
 fun FileRoomContent(
     state: FileRoomUiState,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(),
 ) {
     when (state) {
@@ -66,12 +72,17 @@ fun FileRoomContent(
         FileRoomUiState.Error -> Box(modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.file_room_error), style = BeryluxType.Text)
         }
-        is FileRoomUiState.Content -> Panels(state.history, modifier, contentPadding)
+        is FileRoomUiState.Content -> Panels(state.history, onBack, modifier, contentPadding)
     }
 }
 
 @Composable
-private fun Panels(history: CaseHistoryState, modifier: Modifier, contentPadding: PaddingValues) {
+private fun Panels(
+    history: CaseHistoryState,
+    onBack: (() -> Unit)?,
+    modifier: Modifier,
+    contentPadding: PaddingValues,
+) {
     val resources = LocalResources.current
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -84,11 +95,7 @@ private fun Panels(history: CaseHistoryState, modifier: Modifier, contentPadding
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text(
-                text = stringResource(R.string.file_room_title),
-                style = BeryluxType.Heading,
-                modifier = Modifier.semantics { heading() },
-            )
+            ScreenHeading(stringResource(R.string.file_room_title), onBack = onBack)
         }
         if (!history.anyClosed) {
             item {

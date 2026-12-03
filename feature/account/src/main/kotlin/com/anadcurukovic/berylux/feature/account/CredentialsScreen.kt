@@ -30,7 +30,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentType
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -52,6 +51,7 @@ import com.anadcurukovic.berylux.core.designsystem.hud
 import com.anadcurukovic.berylux.core.model.FieldProblem
 import com.anadcurukovic.berylux.core.model.SignedInBy
 import com.anadcurukovic.berylux.core.ui.PasswordEye
+import com.anadcurukovic.berylux.core.ui.ScreenHeading
 import com.anadcurukovic.berylux.core.ui.noConnectionLine
 import com.anadcurukovic.berylux.core.ui.serverTroubleLine
 import com.anadcurukovic.berylux.core.ui.tooManyTriesLine
@@ -75,6 +75,7 @@ fun CredentialsScreen(
     openOnRegister: Boolean,
     onDone: (SignedInBy) -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
     viewModel: CredentialsViewModel = hiltViewModel<CredentialsViewModel, CredentialsViewModel.Factory>(
         creationCallback = { factory -> factory.create(openOnRegister) },
     ),
@@ -103,6 +104,7 @@ fun CredentialsScreen(
                 onSubmit = submit,
                 onOpenSettings = { context.startActivity(LocalNetwork.settings(context)) },
             ),
+            onBack = onBack,
             contentPadding = padding,
         )
     }
@@ -115,6 +117,7 @@ fun CredentialsContent(
     text: CredentialsText,
     actions: CredentialsActions,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(),
 ) {
     val register = state.tab == CredentialsTab.REGISTER
@@ -128,11 +131,7 @@ fun CredentialsContent(
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
     ) {
-        Text(
-            text = stringResource(R.string.credentials_heading),
-            style = BeryluxType.Heading,
-            modifier = Modifier.semantics { heading() },
-        )
+        ScreenHeading(stringResource(R.string.credentials_heading), onBack = onBack)
         FolderTabs(
             selected = state.tab,
             labels = mapOf(
