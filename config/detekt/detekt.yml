@@ -11,6 +11,9 @@ complexity:
     ignoreAnnotated: ['Composable']
   LongMethod:
     ignoreAnnotated: ['Composable']
+  TooManyFunctions:
+    # A DAO's @Query is a line of SQL, not logic. The DAO's own logic is still counted.
+    ignoreAnnotatedFunctions: ['Query']
 
 style:
   MagicNumber:

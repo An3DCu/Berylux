@@ -34,6 +34,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.UUID
 import javax.inject.Inject
 
 internal class OfflineProfileRepository @Inject constructor(
@@ -44,13 +45,14 @@ internal class OfflineProfileRepository @Inject constructor(
 
     override suspend fun createGuest(name: String, pickSeed: Long): Profile {
         val entity = ProfileEntity(name = name, pickSeed = pickSeed, createdAt = time.now())
-        val id = dao.insert(entity)
+        val id = dao.insertMarked(entity)
         return entity.copy(id = id).asModel()
     }
 
-    override suspend fun rename(profileId: Long, name: String) = dao.rename(profileId, name)
+    override suspend fun rename(profileId: Long, name: String) = dao.renameMarked(profileId, name, time.now())
 
-    override suspend fun setSigilSeed(profileId: Long, seed: Long) = dao.setSigilSeed(profileId, seed)
+    override suspend fun setSigilSeed(profileId: Long, seed: Long) =
+        dao.setSigilSeedMarked(profileId, seed, time.now())
 
     override suspend fun addLux(profileId: Long, amount: Int) = dao.addLux(profileId, amount)
 }
@@ -58,6 +60,7 @@ internal class OfflineProfileRepository @Inject constructor(
 internal class OfflineChallengeRepository @Inject constructor(
     private val categoryDao: CategoryDao,
     private val challengeDao: ChallengeDao,
+    private val time: TimeSource,
 ) : ChallengeRepository {
     override val categories: Flow<List<Category>> =
         categoryDao.observeAll().map { list -> list.map { it.asModel() } }
@@ -71,24 +74,28 @@ internal class OfflineChallengeRepository @Inject constructor(
     override suspend fun challenge(id: Long): Challenge? = challengeDao.get(id)?.asModel()
 
     override suspend fun addCustom(title: String, description: String): Long =
-        challengeDao.insert(
+        challengeDao.insertCustom(
             ChallengeEntity(
                 categoryId = MY_CASES_CATEGORY_ID,
                 title = title,
                 description = description,
                 difficulty = Difficulty.EASY,
                 isCustom = true,
+                syncId = UUID.randomUUID().toString(),
+                updatedAt = time.now(),
             ),
         )
 
     override suspend fun updateCustom(id: Long, title: String, description: String): Boolean =
-        challengeDao.updateCustom(id, title, description) > 0
+        challengeDao.updateCustomMarked(id, title, description, time.now()) > 0
 
-    override suspend fun deleteCustom(id: Long): Boolean = challengeDao.deleteCustom(id) > 0
+    /** Marks it deleted and deletes its cases. */
+    override suspend fun deleteCustom(id: Long): Boolean = challengeDao.deleteCustom(id, time.now()) > 0
 }
 
 internal class OfflineCaseRepository @Inject constructor(
     private val dao: CaseDao,
+    private val time: TimeSource,
 ) : CaseRepository {
     override fun caseFiles(profileId: Long): Flow<List<CaseFile>> =
         dao.observeAll(profileId).map { list -> list.map { it.asCaseFile() } }
@@ -105,7 +112,7 @@ internal class OfflineCaseRepository @Inject constructor(
         at: Instant,
         on: LocalDate,
     ): Long =
-        dao.insert(
+        dao.insertMarked(
             CaseEntity(
                 profileId = profileId,
                 challengeId = challengeId,
@@ -119,9 +126,10 @@ internal class OfflineCaseRepository @Inject constructor(
     override suspend fun close(caseId: Long, at: Instant, on: LocalDate, luxEarned: Int): Boolean =
         dao.closeAndPay(caseId, at, on, luxEarned)
 
-    override suspend fun drop(caseId: Long, penalty: Int): Boolean = dao.dropAndCharge(caseId, penalty)
+    override suspend fun drop(caseId: Long, penalty: Int): Boolean = dao.dropAndCharge(caseId, penalty, time.now())
 
-    override suspend fun markColdBefore(profileId: Long, day: LocalDate): Int = dao.markColdBefore(profileId, day)
+    override suspend fun markColdBefore(profileId: Long, day: LocalDate): Int =
+        dao.markColdBefore(profileId, day, time.now())
 
     private fun CaseWithChallenge.asCaseFile() = CaseFile(case = case.asModel(), challenge = challenge.asModel())
 }
@@ -133,7 +141,7 @@ internal class OfflineAchievementRepository @Inject constructor(
         dao.observeUnlocked(profileId).map { list -> list.associate { it.achievementKey to it.unlockedAt } }
 
     override suspend fun unlock(profileId: Long, key: String, at: Instant): Boolean =
-        dao.unlock(AchievementUnlockEntity(profileId = profileId, achievementKey = key, unlockedAt = at)) != -1L
+        dao.unlockMarked(AchievementUnlockEntity(profileId = profileId, achievementKey = key, unlockedAt = at)) != -1L
 }
 
 internal class OfflineSettingsRepository @Inject constructor(

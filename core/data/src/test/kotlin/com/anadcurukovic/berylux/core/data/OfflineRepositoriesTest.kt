@@ -37,8 +37,8 @@ class OfflineRepositoriesTest {
     }
 
     private val profiles = OfflineProfileRepository(db.profileDao(), time)
-    private val challenges = OfflineChallengeRepository(db.categoryDao(), db.challengeDao())
-    private val cases = OfflineCaseRepository(db.caseDao())
+    private val challenges = OfflineChallengeRepository(db.categoryDao(), db.challengeDao(), time)
+    private val cases = OfflineCaseRepository(db.caseDao(), time)
     private val achievements = OfflineAchievementRepository(db.achievementDao())
 
     @After
@@ -102,5 +102,29 @@ class OfflineRepositoriesTest {
         assertThat(achievements.unlock(profile.id, "first_case", now)).isTrue()
         assertThat(achievements.unlock(profile.id, "first_case", now)).isFalse()
         assertThat(achievements.unlocked(profile.id).first()).containsExactly("first_case", now)
+    }
+
+    @Test
+    fun `each change is stamped with the time source and waits, an own challenge with a fresh sync id`() = runTest {
+        val profile = profiles.createGuest("Guest", pickSeed = 42)
+        profiles.rename(profile.id, "Noir")
+        val first = challenges.addCustom("Call grandma", "")
+        val second = challenges.addCustom("Read a poem", "")
+        cases.accept(profile.id, first, isDaily = false, at = now, on = today)
+
+        val own = db.challengeDao().observeCustom().first()
+        val waiting = db.syncDao().waiting().map { it.kind.name to it.entity }
+        assertThat(db.profileDao().observeFirst().first()!!.updatedAt).isEqualTo(now)
+        assertThat(own.map { it.updatedAt }).containsExactly(now, now)
+        assertThat(own.map { it.syncId }.toSet()).hasSize(2)
+        own.forEach { assertThat(it.syncId).matches(UUID_V4) }
+        assertThat(waiting.map { it.first })
+            .containsExactly("PROFILE", "OWN_CHALLENGE", "OWN_CHALLENGE", "CASE")
+            .inOrder()
+        assertThat(own.map { it.id }).containsExactly(first, second)
+    }
+
+    private companion object {
+        const val UUID_V4 = "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
     }
 }
