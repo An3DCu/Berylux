@@ -49,13 +49,15 @@ class DaoTest {
             ),
         )
 
-    private suspend fun insertCustom(): Long = db.challengeDao().insert(
+    private suspend fun insertCustom(): Long = db.challengeDao().insertCustom(
         ChallengeEntity(
             categoryId = MY_CASES_CATEGORY_ID,
             title = "My own",
             description = "",
             difficulty = Difficulty.EASY,
             isCustom = true,
+            syncId = "00000000-0000-4000-8000-000000000057",
+            updatedAt = now,
         ),
     )
 
@@ -64,7 +66,7 @@ class DaoTest {
         val id = newProfile()
         db.profileDao().addLux(id, 25)
         db.profileDao().addLux(id, 50)
-        db.profileDao().rename(id, "Noir")
+        db.profileDao().rename(id, "Noir", now)
         val profile = db.profileDao().observeFirst().first()!!
         assertThat(profile.lux).isEqualTo(75)
         assertThat(profile.name).isEqualTo("Noir")
@@ -87,8 +89,8 @@ class DaoTest {
     @Test
     fun `only custom challenges can be deleted`() = runTest {
         val customId = insertCustom()
-        assertThat(db.challengeDao().deleteCustom(1)).isEqualTo(0)
-        assertThat(db.challengeDao().deleteCustom(customId)).isEqualTo(1)
+        assertThat(db.challengeDao().deleteCustom(1, now)).isEqualTo(0)
+        assertThat(db.challengeDao().deleteCustom(customId, now)).isEqualTo(1)
         assertThat(db.challengeDao().get(1)).isNotNull()
     }
 
@@ -100,7 +102,7 @@ class DaoTest {
         db.caseDao().close(caseId, at = now, on = today, lux = 0)
         accept(profileId, challengeId = 1)
 
-        assertThat(db.challengeDao().deleteCustom(customId)).isEqualTo(1)
+        assertThat(db.challengeDao().deleteCustom(customId, now)).isEqualTo(1)
         val left = db.caseDao().observeAll(profileId).first().map { it.challenge.id }
         assertThat(left).containsExactly(1L)
         assertThat(db.caseDao().observeClosedDays(profileId).first()).isEmpty()
@@ -114,7 +116,7 @@ class DaoTest {
         db.caseDao().close(closedYesterday, at = now, on = today.minusDays(1), lux = 10)
         accept(profileId, challengeId = 3)
 
-        assertThat(db.caseDao().markColdBefore(profileId, today)).isEqualTo(1)
+        assertThat(db.caseDao().markColdBefore(profileId, today, now)).isEqualTo(1)
         val statuses = db.caseDao().observeAll(profileId).first().associate { it.case.id to it.case.status }
         assertThat(statuses[yesterdays]).isEqualTo(CaseStatus.COLD)
         assertThat(statuses[closedYesterday]).isEqualTo(CaseStatus.CLOSED)
@@ -141,7 +143,7 @@ class DaoTest {
         val profileId = newProfile()
         val caseId = accept(profileId, challengeId = 1)
         db.caseDao().close(caseId, at = now, on = today, lux = 10)
-        assertThat(db.caseDao().setStatusIfOpen(caseId, CaseStatus.DROPPED)).isEqualTo(0)
+        assertThat(db.caseDao().setStatusIfOpen(caseId, CaseStatus.DROPPED, now)).isEqualTo(0)
     }
 
     private suspend fun lux(): Int = db.profileDao().observeFirst().first()!!.lux
@@ -161,10 +163,10 @@ class DaoTest {
         db.profileDao().addLux(profileId, 7)
         val first = accept(profileId, challengeId = 1)
         val second = accept(profileId, challengeId = 2)
-        assertThat(db.caseDao().dropAndCharge(first, penalty = 5)).isTrue()
-        assertThat(db.caseDao().dropAndCharge(first, penalty = 5)).isFalse()
+        assertThat(db.caseDao().dropAndCharge(first, penalty = 5, at = now)).isTrue()
+        assertThat(db.caseDao().dropAndCharge(first, penalty = 5, at = now)).isFalse()
         assertThat(lux()).isEqualTo(2)
-        assertThat(db.caseDao().dropAndCharge(second, penalty = 5)).isTrue()
+        assertThat(db.caseDao().dropAndCharge(second, penalty = 5, at = now)).isTrue()
         assertThat(lux()).isEqualTo(0)
     }
 
@@ -173,7 +175,7 @@ class DaoTest {
         val profileId = newProfile()
         val caseId = accept(profileId, challengeId = 1)
         db.caseDao().closeAndPay(caseId, at = now, on = today, lux = 10)
-        assertThat(db.caseDao().dropAndCharge(caseId, penalty = 5)).isFalse()
+        assertThat(db.caseDao().dropAndCharge(caseId, penalty = 5, at = now)).isFalse()
         assertThat(lux()).isEqualTo(10)
     }
 
@@ -196,7 +198,7 @@ class DaoTest {
             db.caseDao().close(id, at = now, on = day, lux = 10)
         }
         val dropped = accept(profileId, challengeId = 9, on = today.minusDays(1))
-        db.caseDao().setStatusIfOpen(dropped, CaseStatus.DROPPED)
+        db.caseDao().setStatusIfOpen(dropped, CaseStatus.DROPPED, now)
         accept(profileId, challengeId = 10, on = today.minusDays(3))
 
         assertThat(db.caseDao().observeClosedDays(profileId).first())
