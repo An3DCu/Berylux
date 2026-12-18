@@ -14,7 +14,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /** The API, if this build has one. Release builds have no address until the API is hosted. */
-internal class Connection(val accounts: AccountsApi?) {
+internal class Connection(val accounts: AccountsApi?, val sync: SyncApi? = null) {
     companion object {
         private const val CONNECT_SECONDS = 10L
         private const val READ_SECONDS = 20L
@@ -34,9 +34,8 @@ internal class Connection(val accounts: AccountsApi?) {
                 .addInterceptor(BearerToken(tokens))
                 .authenticator(TokenRefresher(tokens, refreshApi))
                 .build()
-            val accounts = Retrofit.Builder().baseUrl(baseUrl).client(signedIn).addConverterFactory(json).build()
-                .create(AccountsApi::class.java)
-            return Connection(accounts)
+            val retrofit = Retrofit.Builder().baseUrl(baseUrl).client(signedIn).addConverterFactory(json).build()
+            return Connection(retrofit.create(AccountsApi::class.java), retrofit.create(SyncApi::class.java))
         }
 
         fun Request.withBearer(access: String): Request =

@@ -234,6 +234,10 @@ class FakeAccountRepository(override val available: Boolean = true, signedInAs: 
     private val email = MutableStateFlow(signedInAs)
     override val signedInAs: Flow<String?> = email
 
+    /** How many changes wait to be sent: set it to see the Account card's line. */
+    val waiting = MutableStateFlow(0)
+    override val waitingChanges: Flow<Int> = waiting
+
     var answer: AccountResult = AccountResult.Done
     var hold: CompletableDeferred<Unit>? = null
 

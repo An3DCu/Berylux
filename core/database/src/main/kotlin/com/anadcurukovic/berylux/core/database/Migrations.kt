@@ -129,5 +129,31 @@ internal val MIGRATION_3_4 = object : Migration(3, 4) {
     override fun migrate(connection: SQLiteConnection) = statements.forEach(connection::execSQL)
 }
 
+/**
+ * Version 4 to 5: sync runs.
+ * - An outbox row can be parked: the server refused it, and it waits unsent until the thing changes.
+ * - The batch in flight is kept with its key and exact body, and where each of its changes came
+ *   from, until the server answers it.
+ * - Each account keeps its Lux as the server counts it, the last profile the server sent (its time
+ *   and the board switch), and the start hour and zone this phone last sent.
+ */
+internal val MIGRATION_4_5 = object : Migration(4, 5) {
+    private val statements = listOf(
+        "ALTER TABLE `outbox` ADD COLUMN `parked` INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE `sync_accounts` ADD COLUMN `server_lux` INTEGER",
+        "ALTER TABLE `sync_accounts` ADD COLUMN `server_profile_at` INTEGER",
+        "ALTER TABLE `sync_accounts` ADD COLUMN `on_leaderboard` INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE `sync_accounts` ADD COLUMN `pushed_settings` TEXT",
+        "CREATE TABLE IF NOT EXISTS `sync_batch` (`key` TEXT NOT NULL, `account` TEXT NOT NULL, " +
+            "`body` TEXT NOT NULL, PRIMARY KEY(`key`))",
+        "CREATE TABLE IF NOT EXISTS `sync_batch_rows` (`key` TEXT NOT NULL, `idx` INTEGER NOT NULL, " +
+            "`kind` TEXT NOT NULL, `entity` TEXT NOT NULL, `seq` INTEGER NOT NULL, PRIMARY KEY(`key`, `idx`))",
+    )
+
+    override fun migrate(db: SupportSQLiteDatabase) = statements.forEach(db::execSQL)
+
+    override fun migrate(connection: SQLiteConnection) = statements.forEach(connection::execSQL)
+}
+
 /** Every migration, oldest first. A new version adds its migration here. */
-internal val ALL_MIGRATIONS = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+internal val ALL_MIGRATIONS = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)

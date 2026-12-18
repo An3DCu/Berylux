@@ -220,4 +220,24 @@ class MigrationTest {
         assertThat(migrated.longs("SELECT count(*) FROM outbox")).containsExactly(0L)
         migrated.close()
     }
+
+    @Test
+    fun `4 to 5 keeps what waits, unparked, and every account with nothing yet from the server`() {
+        helper.createDatabase(4).apply {
+            execSQL("INSERT INTO outbox (seq, kind, entity) VALUES (1, 'PROFILE', 'profile'), (2, 'CASE', 'c-1')")
+            execSQL("INSERT INTO sync_accounts (account, cursor, owns_ids) VALUES ('a-1', 41, 1)")
+            close()
+        }
+
+        val migrated = helper.runMigrationsAndValidate(5, ALL_MIGRATIONS)
+
+        assertThat(migrated.longs("SELECT seq FROM outbox WHERE parked = 0 ORDER BY seq"))
+            .containsExactly(1L, 2L)
+            .inOrder()
+        assertThat(migrated.longs("SELECT cursor FROM sync_accounts WHERE owns_ids = 1")).containsExactly(41L)
+        assertThat(migrated.texts("SELECT server_lux FROM sync_accounts")).containsExactly(null)
+        assertThat(migrated.longs("SELECT on_leaderboard FROM sync_accounts")).containsExactly(0L)
+        assertThat(migrated.longs("SELECT count(*) FROM sync_batch")).containsExactly(0L)
+        migrated.close()
+    }
 }

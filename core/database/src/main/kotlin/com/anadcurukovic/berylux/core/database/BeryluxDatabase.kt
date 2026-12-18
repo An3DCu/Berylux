@@ -8,6 +8,7 @@ import com.anadcurukovic.berylux.core.database.dao.CaseDao
 import com.anadcurukovic.berylux.core.database.dao.CategoryDao
 import com.anadcurukovic.berylux.core.database.dao.ChallengeDao
 import com.anadcurukovic.berylux.core.database.dao.ProfileDao
+import com.anadcurukovic.berylux.core.database.dao.PullDao
 import com.anadcurukovic.berylux.core.database.dao.SyncDao
 import com.anadcurukovic.berylux.core.database.entity.AchievementUnlockEntity
 import com.anadcurukovic.berylux.core.database.entity.CaseEntity
@@ -16,6 +17,8 @@ import com.anadcurukovic.berylux.core.database.entity.ChallengeEntity
 import com.anadcurukovic.berylux.core.database.entity.OutboxEntity
 import com.anadcurukovic.berylux.core.database.entity.ProfileEntity
 import com.anadcurukovic.berylux.core.database.entity.SyncAccountEntity
+import com.anadcurukovic.berylux.core.database.entity.SyncBatchEntity
+import com.anadcurukovic.berylux.core.database.entity.SyncBatchRowEntity
 
 @Database(
     entities = [
@@ -26,8 +29,10 @@ import com.anadcurukovic.berylux.core.database.entity.SyncAccountEntity
         AchievementUnlockEntity::class,
         OutboxEntity::class,
         SyncAccountEntity::class,
+        SyncBatchEntity::class,
+        SyncBatchRowEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 @TypeConverters(TimeConverters::class)
@@ -38,6 +43,7 @@ abstract class BeryluxDatabase : RoomDatabase() {
     abstract fun caseDao(): CaseDao
     abstract fun achievementDao(): AchievementDao
     abstract fun syncDao(): SyncDao
+    abstract fun pullDao(): PullDao
 
     companion object {
         const val NAME = "berylux.db"

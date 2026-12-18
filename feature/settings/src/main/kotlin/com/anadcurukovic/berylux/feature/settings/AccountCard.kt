@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.anadcurukovic.berylux.core.designsystem.Berylux
@@ -18,7 +19,8 @@ import com.anadcurukovic.berylux.core.designsystem.hud
 
 /**
  * The Account card, at the top of Settings. A guest gets Sign in and Register, each opening its
- * own tab. A signed-in phone shows its email above Sign out and Delete account.
+ * own tab. A signed-in phone shows its email above Sign out and Delete account, and how many of
+ * its changes wait to be sent, only when some do.
  */
 @Composable
 internal fun AccountCard(card: AccountState, actions: AccountCardActions) {
@@ -39,6 +41,13 @@ internal fun AccountCard(card: AccountState, actions: AccountCardActions) {
                 color = colors.stamp,
             )
             Text(stringResource(R.string.settings_account_kept), style = BeryluxType.Text, color = colors.inkFaded)
+            if (card.waiting > 0) {
+                Text(
+                    text = pluralStringResource(R.plurals.settings_account_waiting, card.waiting, card.waiting),
+                    style = BeryluxType.Number,
+                    color = colors.inkFaded,
+                )
+            }
             CardButtons {
                 StampOutlineButton(stringResource(R.string.settings_account_sign_out), onClick = actions.onSignOut)
                 StampOutlineButton(stringResource(R.string.settings_account_delete), onClick = actions.onDelete)

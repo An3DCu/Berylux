@@ -43,6 +43,14 @@ interface ProfileDao {
     @Query("UPDATE profiles SET sigil_seed = :seed, updated_at = :at WHERE id = :id")
     suspend fun setSigilSeed(id: Long, seed: Long, at: Instant): Int
 
+    /** The server's count, taken as this phone's own once nothing waits to be sent. Nothing is marked. */
+    @Query("UPDATE profiles SET lux = :lux")
+    suspend fun setLux(lux: Int)
+
+    /** Moves the profile's time forward, never back: a change kept outside this database. */
+    @Query("UPDATE profiles SET updated_at = max(updated_at, :at)")
+    suspend fun touch(at: Instant): Int
+
     @Query(MARK_CHANGED)
     suspend fun markChanged(kind: ChangeKind, entity: String)
 
@@ -58,6 +66,12 @@ interface ProfileDao {
     @Transaction
     suspend fun setSigilSeedMarked(id: Long, seed: Long, at: Instant) {
         if (setSigilSeed(id, seed, at) > 0) markChanged(ChangeKind.PROFILE, OutboxEntity.PROFILE)
+    }
+
+    /** The start hour or the zone changed: they live in settings, and the profile carries them. */
+    @Transaction
+    suspend fun touchMarked(at: Instant) {
+        if (touch(at) > 0) markChanged(ChangeKind.PROFILE, OutboxEntity.PROFILE)
     }
 }
 

@@ -3,6 +3,7 @@ package com.anadcurukovic.berylux.core.data
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.anadcurukovic.berylux.core.data.sync.FakeSyncServer
 import com.anadcurukovic.berylux.core.database.BeryluxDatabase
 import com.anadcurukovic.berylux.core.database.seed.SeedCallback
 import com.anadcurukovic.berylux.core.database.seed.SeedData
@@ -36,7 +37,7 @@ class OfflineRepositoriesTest {
         override fun zone(): ZoneId = ZoneId.of("Europe/Sarajevo")
     }
 
-    private val profiles = OfflineProfileRepository(db.profileDao(), time)
+    private val profiles = OfflineProfileRepository(db.profileDao(), time, db.syncDao(), FakeSyncServer(account = null))
     private val challenges = OfflineChallengeRepository(db.categoryDao(), db.challengeDao(), time)
     private val cases = OfflineCaseRepository(db.caseDao(), time)
     private val achievements = OfflineAchievementRepository(db.achievementDao())

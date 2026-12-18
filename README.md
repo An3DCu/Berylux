@@ -95,6 +95,16 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 
 On macOS these are usually `/Applications/Android Studio.app/Contents/jbr/Contents/Home` and `~/Library/Android/sdk`.
 
+### Configuration
+
+Accounts and sync need [Berylux-API](https://github.com/An3DCu/Berylux-API) running on your computer. Only debug builds use it. One optional line in `local.properties`:
+
+| Key | What it is | Default |
+|---|---|---|
+| `berylux.apiUrl` | Where debug builds reach the API | `http://10.0.2.2:8080/`, the computer the emulator runs on |
+
+Plain HTTP is allowed to `10.0.2.2` alone. Any other address needs HTTPS.
+
 ### Run
 
 Start an emulator or connect a phone with Android 8 or newer, then:
@@ -144,7 +154,8 @@ On macOS and Linux, use `./gradlew` instead of `.\gradlew.bat`.
 ## Limitations
 
 - A whole day hasn't been played with TalkBack by hand yet. The labels are checked along a day, and a test covers the narrator line.
-- One guest profile per phone, and nothing leaves it. A backup or sync comes with accounts in v0.5.
+- One profile per phone.
+- Accounts and sync are in debug builds only. Release builds hide them until the API is hosted.
 - No APK to download yet.
 - Release builds aren't shrunk with R8 yet.
 

@@ -8,9 +8,12 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import com.anadcurukovic.berylux.core.network.BuildConfig
 import com.anadcurukovic.berylux.core.network.Connection
 import com.anadcurukovic.berylux.core.network.KeystoreTokenCipher
+import com.anadcurukovic.berylux.core.network.NetworkSyncServer
+import com.anadcurukovic.berylux.core.network.SyncServer
 import com.anadcurukovic.berylux.core.network.TokenCipher
 import com.anadcurukovic.berylux.core.network.TokenFile
 import com.anadcurukovic.berylux.core.network.TokenStore
+import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -20,6 +23,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal abstract class SyncServerModule {
+    @Binds
+    abstract fun syncServer(server: NetworkSyncServer): SyncServer
+}
 
 @Module
 @InstallIn(SingletonComponent::class)

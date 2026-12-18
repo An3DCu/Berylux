@@ -8,6 +8,10 @@
     <string name="settings_account_register">Register</string>
     <string name="settings_account_signed_in_as">Signed in as %1$s</string>
     <string name="settings_account_kept">Everything still lives on this phone.</string>
+    <plurals name="settings_account_waiting">
+        <item quantity="one">%1$d change waiting to be sent.</item>
+        <item quantity="other">%1$d changes waiting to be sent.</item>
+    </plurals>
     <string name="settings_account_registered">Your file is on record.</string>
     <string name="settings_account_welcome_back">Signed in. Welcome back, detective.</string>
     <string name="settings_account_sign_out">Sign out</string>

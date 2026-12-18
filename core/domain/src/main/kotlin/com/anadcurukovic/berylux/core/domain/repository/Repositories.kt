@@ -130,6 +130,9 @@ interface AccountRepository {
     /** The email the phone signed in with, or null for a guest. */
     val signedInAs: Flow<String?>
 
+    /** How many of this phone's changes wait to be sent. Set-aside ones don't count. */
+    val waitingChanges: Flow<Int>
+
     suspend fun register(account: NewAccount): AccountResult
 
     suspend fun signIn(email: String, password: String): AccountResult

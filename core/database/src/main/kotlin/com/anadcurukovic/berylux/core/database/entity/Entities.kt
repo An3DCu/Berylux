@@ -133,13 +133,15 @@ enum class ChangeKind { PROFILE, CASE, OWN_CHALLENGE, COMMENDATION }
 /**
  * One thing waiting to be sent. [entity] names it: a case's or own challenge's sync id, a
  * commendation's key, or [PROFILE] for the profile. A later change to the same thing replaces the
- * row, and with it [seq]. The state that goes up is read when it's sent.
+ * row, and with it [seq]. The state that goes up is read when it's sent. [parked] marks one the
+ * server refused: it waits, unsent, until the thing changes again.
  */
 @Entity(tableName = "outbox", indices = [Index(value = ["kind", "entity"], unique = true)])
 data class OutboxEntity(
     @PrimaryKey(autoGenerate = true) val seq: Long = 0,
     val kind: ChangeKind,
     val entity: String,
+    @ColumnInfo(defaultValue = "0") val parked: Boolean = false,
 ) {
     companion object {
         const val PROFILE = "profile"
@@ -149,12 +151,40 @@ data class OutboxEntity(
 /**
  * An account this phone has synced with. [cursor] is where its next pull starts. [ownsIds] marks
  * the one account the phone's sync ids belong to: under any other, they'd be refused.
+ * [serverLux] is the account's Lux as the server last counted it. [serverProfileAt] and
+ * [onLeaderboard] are from the last profile the server sent. [pushedSettings] is the start hour
+ * and zone this phone last sent: a change to them marks the profile.
  */
 @Entity(tableName = "sync_accounts")
 data class SyncAccountEntity(
     @PrimaryKey val account: String,
     @ColumnInfo(defaultValue = "0") val cursor: Long = 0,
     @ColumnInfo(name = "owns_ids", defaultValue = "0") val ownsIds: Boolean = false,
+    @ColumnInfo(name = "server_lux") val serverLux: Int? = null,
+    @ColumnInfo(name = "server_profile_at") val serverProfileAt: Instant? = null,
+    @ColumnInfo(name = "on_leaderboard", defaultValue = "0") val onLeaderboard: Boolean = false,
+    @ColumnInfo(name = "pushed_settings") val pushedSettings: String? = null,
+)
+
+/**
+ * The batch sent and not yet answered: its key and exact body, for [account] only. Sent again as
+ * it is until the server answers, after a lost connection or the app being closed.
+ */
+@Entity(tableName = "sync_batch")
+data class SyncBatchEntity(
+    @PrimaryKey val key: String,
+    val account: String,
+    val body: String,
+)
+
+/** Which outbox row each change of the batch came from, and its [seq] when it was sent. */
+@Entity(tableName = "sync_batch_rows", primaryKeys = ["key", "idx"])
+data class SyncBatchRowEntity(
+    val key: String,
+    val idx: Int,
+    val kind: ChangeKind,
+    val entity: String,
+    val seq: Long,
 )
 
 /** A case with the challenge it's about, for lists like the tracker. */

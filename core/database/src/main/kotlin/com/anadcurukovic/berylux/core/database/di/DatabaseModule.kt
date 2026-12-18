@@ -9,6 +9,7 @@ import com.anadcurukovic.berylux.core.database.dao.CaseDao
 import com.anadcurukovic.berylux.core.database.dao.CategoryDao
 import com.anadcurukovic.berylux.core.database.dao.ChallengeDao
 import com.anadcurukovic.berylux.core.database.dao.ProfileDao
+import com.anadcurukovic.berylux.core.database.dao.PullDao
 import com.anadcurukovic.berylux.core.database.dao.SyncDao
 import com.anadcurukovic.berylux.core.database.seed.SeedCallback
 import com.anadcurukovic.berylux.core.database.seed.SeedData
@@ -41,4 +42,6 @@ internal object DatabaseModule {
     @Provides fun achievementDao(db: BeryluxDatabase): AchievementDao = db.achievementDao()
 
     @Provides fun syncDao(db: BeryluxDatabase): SyncDao = db.syncDao()
+
+    @Provides fun pullDao(db: BeryluxDatabase): PullDao = db.pullDao()
 }
