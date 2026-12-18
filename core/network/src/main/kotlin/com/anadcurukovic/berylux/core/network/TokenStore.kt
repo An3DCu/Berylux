@@ -120,6 +120,12 @@ internal class TokenStore @Inject constructor(
         .distinctUntilChanged()
         .flowOn(Dispatchers.IO)
 
+    /** The signed-in account's id, the access token's subject, or null when signed out. */
+    val account: Flow<String?> = dataStore.data
+        .map { stored -> stored[ACCESS]?.let(::openOrNull)?.let(NetworkSyncServer::subjectOf) }
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.IO)
+
     suspend fun current(): Tokens? {
         val stored = dataStore.data.first()
         val access = stored[ACCESS]

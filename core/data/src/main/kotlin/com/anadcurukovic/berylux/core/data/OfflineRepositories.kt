@@ -6,6 +6,7 @@ import com.anadcurukovic.berylux.core.database.dao.CaseDao
 import com.anadcurukovic.berylux.core.database.dao.CategoryDao
 import com.anadcurukovic.berylux.core.database.dao.ChallengeDao
 import com.anadcurukovic.berylux.core.database.dao.ProfileDao
+import com.anadcurukovic.berylux.core.database.dao.SyncDao
 import com.anadcurukovic.berylux.core.database.entity.AchievementUnlockEntity
 import com.anadcurukovic.berylux.core.database.entity.CaseEntity
 import com.anadcurukovic.berylux.core.database.entity.CaseWithChallenge
@@ -28,7 +29,12 @@ import com.anadcurukovic.berylux.core.model.MotionMode
 import com.anadcurukovic.berylux.core.model.Profile
 import com.anadcurukovic.berylux.core.model.ThemeMode
 import com.anadcurukovic.berylux.core.model.UserSettings
+import com.anadcurukovic.berylux.core.network.SyncServer
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.time.Instant
 import java.time.LocalDate
@@ -37,11 +43,21 @@ import java.time.ZoneId
 import java.util.UUID
 import javax.inject.Inject
 
+/**
+ * The profile. Signed in to the account that owns this phone's ids, its Lux is the server's count
+ * once the server has given one, and the rank follows it. Signed out, it's this phone's own.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
 internal class OfflineProfileRepository @Inject constructor(
     private val dao: ProfileDao,
     private val time: TimeSource,
+    private val sync: SyncDao,
+    private val server: SyncServer,
 ) : ProfileRepository {
-    override val profile: Flow<Profile?> = dao.observeFirst().map { it?.asModel() }
+    override val profile: Flow<Profile?> = combine(
+        dao.observeFirst(),
+        server.accounts.flatMapLatest { account -> account?.let(sync::observeServerLux) ?: flowOf(null) },
+    ) { profile, serverLux -> profile?.asModel()?.let { if (serverLux != null) it.copy(lux = serverLux) else it } }
 
     override suspend fun createGuest(name: String, pickSeed: Long): Profile {
         val entity = ProfileEntity(name = name, pickSeed = pickSeed, createdAt = time.now())

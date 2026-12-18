@@ -128,4 +128,17 @@ class SettingsViewModelTest {
 
         assertThat(account()).isEqualTo(AccountState(email = "player@example.com"))
     }
+
+    @Test
+    fun `the Account card counts the changes waiting to be sent`() = runTest {
+        val accounts = FakeAccountRepository(available = true)
+        val viewModel = SettingsViewModel(settings, ChangeDayStartHourUseCase(settings, time), time, accounts)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        val account = { (viewModel.uiState.value as SettingsUiState.Content).account }
+        accounts.signIn("player@example.com", "correct horse battery")
+
+        accounts.waiting.value = 3
+
+        assertThat(account()).isEqualTo(AccountState(email = "player@example.com", waiting = 3))
+    }
 }

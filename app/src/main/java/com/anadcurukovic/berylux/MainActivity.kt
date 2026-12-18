@@ -22,14 +22,18 @@ import com.anadcurukovic.berylux.core.designsystem.BeryluxTheme
 import com.anadcurukovic.berylux.core.designsystem.component.beryluxEffects
 import com.anadcurukovic.berylux.core.model.ThemeMode
 import com.anadcurukovic.berylux.core.navigation.AppLinks
+import com.anadcurukovic.berylux.sync.SyncScheduler
 import com.anadcurukovic.berylux.ui.AppViewModel
 import com.anadcurukovic.berylux.ui.BeryluxApp
 import com.anadcurukovic.berylux.ui.Destination
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val appViewModel: AppViewModel by viewModels()
+
+    @Inject lateinit var sync: SyncScheduler
 
     /** The phone's "remove animations" setting, read again each time the app comes back. */
     private var phoneRemovesAnimations by mutableStateOf(false)
@@ -58,6 +62,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Each time the app opens, it syncs. Signed out or not signed in to this file's account, that ends at once. */
+    override fun onStart() {
+        super.onStart()
+        sync.now()
     }
 
     override fun onResume() {

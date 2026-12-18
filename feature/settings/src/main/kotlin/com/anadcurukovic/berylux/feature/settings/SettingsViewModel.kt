@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalTime
@@ -50,7 +49,8 @@ sealed interface SettingsUiState {
  * The Account card: [email] is who the phone signed in as, null for a guest. The card is null,
  * and hidden, in a build without a server.
  */
-data class AccountState(val email: String?)
+/** [waiting] is how many changes wait to be sent: shown only when signed in, and only when some do. */
+data class AccountState(val email: String?, val waiting: Int = 0)
 
 /**
  * The account, the start hour, the morning docket, the theme, the grain and scanlines, and motion.
@@ -64,7 +64,11 @@ class SettingsViewModel @Inject constructor(
     accounts: AccountRepository,
 ) : ViewModel() {
     private val account: Flow<AccountState?> =
-        if (accounts.available) accounts.signedInAs.map(::AccountState) else flowOf(null)
+        if (accounts.available) {
+            combine(accounts.signedInAs, accounts.waitingChanges) { email, waiting -> AccountState(email, waiting) }
+        } else {
+            flowOf(null)
+        }
 
     val uiState: StateFlow<SettingsUiState> = combine(settings.settings, account) { userSettings, card ->
         content(userSettings).copy(account = card) as SettingsUiState

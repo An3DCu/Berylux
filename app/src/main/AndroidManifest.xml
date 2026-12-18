@@ -6,10 +6,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- The morning docket. Asked for only when the player says yes to it. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- WorkManager asks for these for network conditions and long-running work; the reminder uses
-         neither. It keeps RECEIVE_BOOT_COMPLETED, to book the reminder again after a restart, and
-         WAKE_LOCK, held briefly while a job runs. -->
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+    <!-- From WorkManager, kept: sync waits for a connection. A normal permission, granted without asking. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- WorkManager also asks for long-running work, which nothing here uses. It keeps
+         RECEIVE_BOOT_COMPLETED, to book the reminder and sync again after a restart, and WAKE_LOCK,
+         held briefly while a job runs. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
 
     <application

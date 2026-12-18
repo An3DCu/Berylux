@@ -5,6 +5,7 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.anadcurukovic.berylux.reminder.ReminderNotice
 import com.anadcurukovic.berylux.reminder.ReminderSync
+import com.anadcurukovic.berylux.sync.SyncTriggers
 import com.anadcurukovic.berylux.widget.WidgetSync
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
@@ -16,7 +17,8 @@ import javax.inject.Inject
 /**
  * Hilt builds the app-wide object graph from here: database, settings, repositories. WorkManager
  * starts from here too, with Hilt's factory, which hands the reminder's and the widgets' workers
- * their repositories. The home screen widgets are kept in step from here while the app runs.
+ * their repositories. The home screen widgets are kept in step from here while the app runs, and
+ * a sync is booked after each change.
  */
 @HiltAndroidApp
 class BeryluxApplication : Application(), Configuration.Provider {
@@ -28,6 +30,8 @@ class BeryluxApplication : Application(), Configuration.Provider {
 
     @Inject lateinit var widgetSync: WidgetSync
 
+    @Inject lateinit var syncTriggers: SyncTriggers
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override val workManagerConfiguration: Configuration
@@ -38,5 +42,6 @@ class BeryluxApplication : Application(), Configuration.Provider {
         reminderNotice.createChannel()
         scope.launch { reminderSync.run() }
         scope.launch { widgetSync.run() }
+        scope.launch { syncTriggers.run() }
     }
 }

@@ -4,7 +4,7 @@ How Berylux is put together: the layers, the modules, the state on each screen, 
 
 ## Layers
 
-Screens talk to ViewModels, ViewModels use the rules and the repositories in `core:domain`, and `core:data` answers those repositories with Room and DataStore. Hilt connects `core:data` to the interfaces. Only the `app` module sees `core:data`, and features never depend on each other.
+Screens talk to ViewModels, ViewModels use the rules and the repositories in `core:domain`, and `core:data` answers those repositories with Room, DataStore and the API. Hilt connects `core:data` to the interfaces. Only the `app` module sees `core:data`, and features never depend on each other.
 
 ```mermaid
 flowchart LR
@@ -13,14 +13,16 @@ flowchart LR
   DATA["core:data"] -. "implements, wired by Hilt" .-> DOMAIN
   DATA --> ROOM[("Room")]
   DATA --> DS[("DataStore")]
+  DATA --> API[("Berylux-API")]
   WIDGET["widget (Glance)"] --> DOMAIN
   WORK["WorkManager jobs"] --> DOMAIN
+  SYNC["the sync job"] --> DATA
 ```
 
 ## Modules
 
 ```text
-app/               the app shell: tabs, Navigation 3, Hilt entry point, the morning docket
+app/               the app shell: tabs, Navigation 3, Hilt entry point, the morning docket, sync's jobs
 build-logic/       convention plugins shared by every module
 core/
   model/           plain Kotlin models
@@ -46,11 +48,12 @@ Each ViewModel shows one `UiState`, with a loading and an error state, and sends
 - **The morning docket.** A WorkManager job sends the reminder and books the next one behind itself. There's no exact alarm: Android may send it a few minutes late to save battery. Tapping it opens Today.
 - **The widgets.** Glance draws them from one flow in `core:domain`, collected while a widget's session is open. They redraw when a case changes while the app runs, and a WorkManager job redraws them when the game day ends. The sign and the CLOSED stamp are drawn as pictures in Bebas Neue, since Glance can't use the app's fonts as text.
 - **The links in.** The docket, the widgets and the launcher's shortcuts open the app with an action from `AppLinks`. Close on a widget opens Cases with the app's own "Close it?".
+- **Sync.** A WorkManager job runs it a few seconds after each change, when the app opens and every 6 hours, each time once there's a connection. It runs only for the account the phone's ids belong to. What waits in the outbox goes up first, in batches of at most 100 changes and 64 KiB. A batch is kept with its key until the server answers it. Sent again, it can't count twice. Then the account's changes come down from where the last pull stopped, by the server's rules, without going back into the outbox. While changes wait, Lux shows the server's last count.
 
 ## Data model
 
-Seven tables: `profiles`, `categories`, `challenges`, `cases`, `achievement_unlocks`, `outbox` and `sync_accounts`. A case links a profile to a challenge and records its status (open, closed, cold or dropped), when it was accepted and closed, on which game day, and the Lux it earned. Cases and your own challenges carry a UUID, the id the server knows them by, and each thing that syncs records when it last changed. Deleting one of your own challenges marks it deleted and deletes its cases. Every change also waits in the outbox, written in the same transaction, until it's sent. `sync_accounts` keeps where each account's next pull starts, and which account the ids belong to. Streaks are counted from the days with a closed case. There's no separate streak table to keep in sync.
+Nine tables: `profiles`, `categories`, `challenges`, `cases`, `achievement_unlocks`, `outbox`, `sync_accounts`, `sync_batch` and `sync_batch_rows`. A case links a profile to a challenge and records its status (open, closed, cold or dropped), when it was accepted and closed, on which game day, and the Lux it earned. Cases and your own challenges carry a UUID, the id the server knows them by, and each thing that syncs records when it last changed. Deleting one of your own challenges marks it deleted and deletes its cases. Every change also waits in the outbox, written in the same transaction, until it's sent. `sync_accounts` keeps where each account's next pull starts, and which account the ids belong to. It also keeps the server's last Lux count. `sync_batch` holds the batch in flight, and `sync_batch_rows` the outbox rows it carries. Streaks are counted from the days with a closed case. There's no separate streak table to keep in sync.
 
-The challenges are written to the database inside Room's own create step, before the first query can run ([`Seed.kt`](../core/database/src/main/kotlin/com/anadcurukovic/berylux/core/database/seed/Seed.kt)). The schema is exported to [`core/database/schemas`](../core/database/schemas). Version 2 changed a foreign key and added My cases. Version 3 gave the sigil a seed of its own. Version 4 made the file ready to sync. Tests run every migration ([`Migrations.kt`](../core/database/src/main/kotlin/com/anadcurukovic/berylux/core/database/Migrations.kt)).
+The challenges are written to the database inside Room's own create step, before the first query can run ([`Seed.kt`](../core/database/src/main/kotlin/com/anadcurukovic/berylux/core/database/seed/Seed.kt)). The schema is exported to [`core/database/schemas`](../core/database/schemas). Version 2 changed a foreign key and added My cases. Version 3 gave the sigil a seed of its own. Version 4 made the file ready to sync. Version 5 added the batch in flight. Tests run every migration ([`Migrations.kt`](../core/database/src/main/kotlin/com/anadcurukovic/berylux/core/database/Migrations.kt)).
 
 Settings live in DataStore: the hour the day starts (and a new one waiting for the next day), the theme, the grain, motion, the morning docket's time, whether it's on and whether its offer was answered, and when Progress was last looked at, for the mark on new commendations.
