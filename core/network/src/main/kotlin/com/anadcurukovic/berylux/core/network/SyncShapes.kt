@@ -24,6 +24,8 @@ internal data class ChangeBody(
 internal data class ProfileState(
     val name: String,
     val sigilSeed: Long,
+    // Pulled only. A push leaves it out: the server keeps the account's pick seed.
+    val pickSeed: Long? = null,
     val timeZone: String,
     val dayStartHour: Int,
     val nextDayStartHour: Int? = null,
@@ -80,4 +82,6 @@ internal data class PullAnswerBody(
     val cursor: Long,
     val more: Boolean,
     val stats: StatsBody? = null,
+    val fileStartedAt: String? = null,
+    val hasFile: Boolean? = null,
 )

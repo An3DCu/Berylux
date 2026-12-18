@@ -160,4 +160,46 @@ class AccountActionsViewModelTest {
         assertThat(again.uiState.value.dialog).isEqualTo(AccountDialog.DELETE)
         assertThat(again.password).isEmpty()
     }
+
+    @Test
+    fun `sign out sends what waits first, and says how many couldn't go`() = runTest {
+        watch()
+        accounts.leftAfterSending = 3
+        viewModel.onSignOut()
+
+        viewModel.onConfirmSignOut()
+
+        assertThat(accounts.sends).isEqualTo(1)
+        assertThat(state()).isEqualTo(AccountActionsState(dialog = AccountDialog.NOT_SENT, notSent = 3))
+        assertThat(accounts.signedInAs.first()).isEqualTo("player@example.com")
+        viewModel.onConfirmSignOutAnyway()
+        assertThat(accounts.signedInAs.first()).isNull()
+        assertThat(messages).containsExactly(AccountMessage.SIGNED_OUT)
+    }
+
+    @Test
+    fun `Not yet on the count keeps the account, and the count survives process death`() = runTest {
+        accounts.leftAfterSending = 1
+        viewModel.onSignOut()
+        viewModel.onConfirmSignOut()
+
+        val after = AccountActionsViewModel(accounts, savedState)
+
+        assertThat(after.uiState.value).isEqualTo(AccountActionsState(dialog = AccountDialog.NOT_SENT, notSent = 1))
+        after.onDismiss()
+        assertThat(after.uiState.value.dialog).isNull()
+        assertThat(accounts.signedInAs.first()).isEqualTo("player@example.com")
+    }
+
+    @Test
+    fun `a sync that throws counts what waits as it stands`() = runTest {
+        accounts.sendingThrows = true
+        accounts.waiting.value = 2
+        viewModel.onSignOut()
+
+        viewModel.onConfirmSignOut()
+
+        assertThat(state()).isEqualTo(AccountActionsState(dialog = AccountDialog.NOT_SENT, notSent = 2))
+        assertThat(accounts.signedInAs.first()).isEqualTo("player@example.com")
+    }
 }

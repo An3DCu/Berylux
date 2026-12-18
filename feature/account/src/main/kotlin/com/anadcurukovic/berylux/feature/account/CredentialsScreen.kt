@@ -108,6 +108,14 @@ fun CredentialsScreen(
             contentPadding = padding,
         )
     }
+    state.twoFiles?.let { twoFiles ->
+        TwoFilesDialog(
+            state = twoFiles,
+            onKeepPhone = { viewModel.onTwoFiles(TwoFilesAnswer.KEEP_PHONE) },
+            onKeepAccount = { viewModel.onTwoFiles(TwoFilesAnswer.KEEP_ACCOUNT) },
+            onBack = { viewModel.onTwoFiles(TwoFilesAnswer.BACK) },
+        )
+    }
 }
 
 /** Sign in and register, stateless: the heading, the folder tabs and the sheet under them. */

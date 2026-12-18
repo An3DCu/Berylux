@@ -103,7 +103,8 @@ internal class NetworkSyncServer @Inject constructor(
         }
     }
 
-    override suspend fun account(): String? = tokens.current()?.access?.let(::subjectOf)
+    override suspend fun account(): String? =
+        if (tokens.undecided()) null else tokens.current()?.access?.let(::subjectOf)
 
     override val accounts: Flow<String?> = tokens.account
 
@@ -189,6 +190,8 @@ internal class NetworkSyncServer @Inject constructor(
             cursor = answer.cursor,
             more = answer.more,
             lux = answer.stats?.lux,
+            fileStartedAt = answer.fileStartedAt?.let(::instant),
+            hasFile = answer.hasFile,
         )
 
         /** Null for a kind this app doesn't know, or a profile that's gone: neither changes anything here. */
@@ -211,15 +214,19 @@ internal class NetworkSyncServer @Inject constructor(
             else -> null
         }
 
-        private fun profileOf(p: ProfileState) = PulledChange.Profile(
-            name = p.name,
-            sigilSeed = p.sigilSeed,
-            dayStartHour = p.dayStartHour,
-            nextDayStartHour = p.nextDayStartHour,
-            nextHourFrom = p.nextHourFrom?.let(::instant),
-            onLeaderboard = p.onLeaderboard,
-            updatedAt = instant(p.updatedAt),
-        )
+        /** Null for a profile without its pick seed: the app can't take a profile in part. */
+        private fun profileOf(p: ProfileState) = p.pickSeed?.let { pickSeed ->
+            PulledChange.Profile(
+                name = p.name,
+                sigilSeed = p.sigilSeed,
+                pickSeed = pickSeed,
+                dayStartHour = p.dayStartHour,
+                nextDayStartHour = p.nextDayStartHour,
+                nextHourFrom = p.nextHourFrom?.let(::instant),
+                onLeaderboard = p.onLeaderboard,
+                updatedAt = instant(p.updatedAt),
+            )
+        }
 
         private fun caseOf(c: CaseState) = PulledChange.Case(
             id = c.id,

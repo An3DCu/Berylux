@@ -28,6 +28,19 @@ internal data class RefreshBody(val refreshToken: String)
 internal data class PasswordBody(val password: String)
 
 @Serializable
+internal data class ResetBody(val password: String, val profile: ProfileBody)
+
+/** A fresh pair for the phone that reset, where its next pull starts, and the two times it keeps. */
+@Serializable
+internal data class ResetAnswer(
+    val accessToken: String,
+    val refreshToken: String,
+    val cursor: Long,
+    val fileStartedAt: String,
+    val profileUpdatedAt: String,
+)
+
+@Serializable
 internal data class TokenAnswer(
     val accessToken: String,
     val refreshToken: String,

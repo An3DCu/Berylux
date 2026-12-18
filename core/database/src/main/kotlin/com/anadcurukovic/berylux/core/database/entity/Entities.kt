@@ -153,7 +153,8 @@ data class OutboxEntity(
  * the one account the phone's sync ids belong to: under any other, they'd be refused.
  * [serverLux] is the account's Lux as the server last counted it. [serverProfileAt] and
  * [onLeaderboard] are from the last profile the server sent. [pushedSettings] is the start hour
- * and zone this phone last sent: a change to them marks the profile.
+ * and zone this phone last sent: a change to them marks the profile. [fileStartedAt] is when the
+ * account's file started, as the server said it, kept as its text.
  */
 @Entity(tableName = "sync_accounts")
 data class SyncAccountEntity(
@@ -164,6 +165,7 @@ data class SyncAccountEntity(
     @ColumnInfo(name = "server_profile_at") val serverProfileAt: Instant? = null,
     @ColumnInfo(name = "on_leaderboard", defaultValue = "0") val onLeaderboard: Boolean = false,
     @ColumnInfo(name = "pushed_settings") val pushedSettings: String? = null,
+    @ColumnInfo(name = "file_started_at") val fileStartedAt: String? = null,
 )
 
 /**

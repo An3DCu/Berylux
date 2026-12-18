@@ -26,8 +26,15 @@ interface PullDao {
     @Query("SELECT id FROM profiles ORDER BY id LIMIT 1")
     suspend fun profileId(): Long?
 
-    @Query("UPDATE profiles SET name = :name, sigil_seed = :sigil, updated_at = :at WHERE updated_at < :at")
-    suspend fun applyProfile(name: String, sigil: Long, at: Instant): Int
+    @Query(
+        "UPDATE profiles SET name = :name, sigil_seed = :sigil, pick_seed = :pick, updated_at = :at " +
+            "WHERE updated_at < :at",
+    )
+    suspend fun applyProfile(name: String, sigil: Long, pick: Long, at: Instant): Int
+
+    /** The account's file start, the first time a pull brings it: at register, or a phone from before it. */
+    @Query("UPDATE sync_accounts SET file_started_at = :start WHERE account = :account AND file_started_at IS NULL")
+    suspend fun keepFileStart(account: String, start: String)
 
     @Query(
         "UPDATE sync_accounts SET server_profile_at = :at, on_leaderboard = :onBoard " +
@@ -107,7 +114,9 @@ interface PullDao {
             when (change) {
                 is PulledChange.Profile -> {
                     rememberServerProfile(account, change.updatedAt, change.onLeaderboard)
-                    if (applyProfile(change.name, change.sigilSeed, change.updatedAt) > 0) newerProfile = change
+                    if (applyProfile(change.name, change.sigilSeed, change.pickSeed, change.updatedAt) > 0) {
+                        newerProfile = change
+                    }
                 }
                 is PulledChange.Case -> applyCase(change, luxOf[change.id] ?: 0)
                 is PulledChange.OwnChallenge -> applyOwn(change)
@@ -118,6 +127,7 @@ interface PullDao {
         }
         moveCursor(account, page.cursor)
         page.lux?.let { setServerLux(account, it) }
+        page.fileStartedAt?.let { keepFileStart(account, it.toString()) }
         return newerProfile
     }
 

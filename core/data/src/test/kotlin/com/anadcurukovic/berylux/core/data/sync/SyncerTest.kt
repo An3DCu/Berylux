@@ -154,7 +154,7 @@ class SyncerTest {
         signedInWithACase()
         val later = now.plusSeconds(3600)
         server.pullAnswers += {
-            page(4, more = false, lux = null, PulledChange.Profile("Marlowe", 42, 4, null, null, true, later))
+            page(4, more = false, lux = null, PulledChange.Profile("Marlowe", 42, 42, 4, null, null, true, later))
         }
         syncer().sync()
 
@@ -412,7 +412,7 @@ class SyncerTest {
 
         val later = now.plusSeconds(3600)
         server.pullAnswers += {
-            page(4, more = false, lux = null, PulledChange.Profile("Spade", 9, 3, null, null, true, later))
+            page(4, more = false, lux = null, PulledChange.Profile("Spade", 9, 42, 3, null, null, true, later))
         }
         syncer().sync()
         val pushes = server.pushed.size
@@ -428,7 +428,7 @@ class SyncerTest {
         signedInWithACase()
         val later = now.plusSeconds(3600)
         server.pullAnswers += {
-            page(4, more = false, lux = null, PulledChange.Profile("Marlowe", 42, 4, null, null, false, later))
+            page(4, more = false, lux = null, PulledChange.Profile("Marlowe", 42, 42, 4, null, null, false, later))
         }
         syncer().sync()
 

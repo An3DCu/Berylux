@@ -7,6 +7,7 @@ import com.anadcurukovic.berylux.core.model.PulledChange
 import com.anadcurukovic.berylux.core.model.PushAnswer
 import com.anadcurukovic.berylux.core.model.PushedChange
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -41,7 +42,11 @@ class SyncServerTest {
         return "$header.$payload.signature"
     }
 
-    private fun signIn() = runBlocking { tokens.signIn(Tokens(accessFor(ACCOUNT), "refresh-1"), "player@example.com") }
+    /** Signed in, with the file question settled: sync runs only then. */
+    private fun signIn() = runBlocking {
+        tokens.signIn(Tokens(accessFor(ACCOUNT), "refresh-1"), "player@example.com")
+        tokens.decided()
+    }
 
     private fun answer(code: Int, body: String = "", vararg headers: Pair<String, String>): MockResponse {
         val builder = MockResponse.Builder().code(code).body(body)
@@ -151,7 +156,8 @@ class SyncServerTest {
                     """"commendation":{"key":"first_case","unlockedAt":"2026-12-18T12:00:00Z"}},""" +
                     """{"seq":5,"kind":"something new","id":"x","deleted":false}],""" +
                     """"cursor":5,"more":true,"stats":{"lux":15,"rank":"GOSHENITE","streak":{"current":1,""" +
-                    """"longest":1,"freezesBanked":0,"doneToday":true,"frozenDays":[]}}}""",
+                    """"longest":1,"freezesBanked":0,"doneToday":true,"frozenDays":[]}},""" +
+                    """"fileStartedAt":"2026-12-18T21:18:57.499713+01:00","hasFile":true}""",
             ),
         )
 
@@ -163,8 +169,11 @@ class SyncServerTest {
         assertThat(page.cursor).isEqualTo(5)
         assertThat(page.more).isTrue()
         assertThat(page.lux).isEqualTo(15)
+        // Microseconds and an offset, as PostgreSQL's clock sends them.
+        assertThat(page.fileStartedAt).isEqualTo(Instant.parse("2026-12-18T20:18:57.499713Z"))
+        assertThat(page.hasFile).isTrue()
         assertThat(page.changes).containsExactly(
-            PulledChange.Profile("Marlowe", 7, 4, null, null, true, at),
+            PulledChange.Profile("Marlowe", 7, 11, 4, null, null, true, at),
             PulledChange.Case("case-1", 1, null, CaseStatus.CLOSED, true, at.minusSeconds(3600), day, at, day, at),
             PulledChange.Gone(PulledChange.Kind.OWN_CHALLENGE, "own-1"),
             PulledChange.Commendation("first_case", at),
@@ -183,10 +192,16 @@ class SyncServerTest {
     }
 
     @Test
-    fun `the account is the access token's subject, and nothing when signed out`() = runBlocking {
+    fun `the account is the access token's subject, and nothing when signed out or undecided`() = runBlocking {
         assertThat(sync.account()).isNull()
-        signIn()
+        tokens.signIn(Tokens(accessFor(ACCOUNT), "refresh-1"), "player@example.com")
+        assertThat(sync.account()).isNull()
+        assertThat(sync.accounts.first()).isNull()
+
+        tokens.decided()
+
         assertThat(sync.account()).isEqualTo(ACCOUNT)
+        assertThat(sync.accounts.first()).isEqualTo(ACCOUNT)
     }
 
     private companion object {

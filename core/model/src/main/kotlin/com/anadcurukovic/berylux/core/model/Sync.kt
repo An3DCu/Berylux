@@ -70,6 +70,7 @@ sealed interface PulledChange {
     data class Profile(
         val name: String,
         val sigilSeed: Long,
+        val pickSeed: Long,
         val dayStartHour: Int,
         val nextDayStartHour: Int?,
         val nextHourFrom: Instant?,
@@ -102,7 +103,18 @@ sealed interface PulledChange {
 }
 
 /** A page of a pull. [lux] is the account's Lux as the server counts it. */
-data class PullPage(val changes: List<PulledChange>, val cursor: Long, val more: Boolean, val lux: Int?)
+/**
+ * A page of the account's changes. [fileStartedAt] is when the account's file started, and
+ * [hasFile] whether it holds a case, an own challenge or a commendation. Both come on every page.
+ */
+data class PullPage(
+    val changes: List<PulledChange>,
+    val cursor: Long,
+    val more: Boolean,
+    val lux: Int?,
+    val fileStartedAt: Instant? = null,
+    val hasFile: Boolean? = null,
+)
 
 /** How a pull went. */
 sealed interface PullAnswer {

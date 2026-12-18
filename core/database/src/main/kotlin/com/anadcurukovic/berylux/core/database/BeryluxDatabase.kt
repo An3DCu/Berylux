@@ -7,6 +7,7 @@ import com.anadcurukovic.berylux.core.database.dao.AchievementDao
 import com.anadcurukovic.berylux.core.database.dao.CaseDao
 import com.anadcurukovic.berylux.core.database.dao.CategoryDao
 import com.anadcurukovic.berylux.core.database.dao.ChallengeDao
+import com.anadcurukovic.berylux.core.database.dao.FileDao
 import com.anadcurukovic.berylux.core.database.dao.ProfileDao
 import com.anadcurukovic.berylux.core.database.dao.PullDao
 import com.anadcurukovic.berylux.core.database.dao.SyncDao
@@ -32,7 +33,7 @@ import com.anadcurukovic.berylux.core.database.entity.SyncBatchRowEntity
         SyncBatchEntity::class,
         SyncBatchRowEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(TimeConverters::class)
@@ -44,6 +45,7 @@ abstract class BeryluxDatabase : RoomDatabase() {
     abstract fun achievementDao(): AchievementDao
     abstract fun syncDao(): SyncDao
     abstract fun pullDao(): PullDao
+    abstract fun fileDao(): FileDao
 
     companion object {
         const val NAME = "berylux.db"

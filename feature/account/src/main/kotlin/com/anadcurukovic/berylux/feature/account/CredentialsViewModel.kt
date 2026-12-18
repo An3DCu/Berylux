@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anadcurukovic.berylux.core.domain.AccountRules
 import com.anadcurukovic.berylux.core.domain.RegisterUseCase
+import com.anadcurukovic.berylux.core.domain.SignInUseCase
 import com.anadcurukovic.berylux.core.domain.repository.AccountRepository
 import com.anadcurukovic.berylux.core.model.AccountField
 import com.anadcurukovic.berylux.core.model.AccountResult
@@ -50,9 +51,19 @@ sealed interface FormError {
 }
 
 /**
+ * "Two files, one detective", open. [busy] while the choice is sent. [error] is the line for a
+ * choice that didn't go: the dialog stays, with the phone as it was.
+ */
+data class TwoFilesState(val busy: Boolean = false, val error: FormError? = null)
+
+/** An answer to "Two files, one detective". */
+enum class TwoFilesAnswer { KEEP_PHONE, KEEP_ACCOUNT, BACK }
+
+/**
  * @property emailProblem and [passwordProblem] show after the first try, then follow the typing.
  * A problem the API named stays until that field changes.
  * @property confirmMismatch Register only: the confirm field doesn't match the password.
+ * @property twoFiles Sign in only: the phone and the account each have a file, and one is kept.
  */
 data class CredentialsUiState(
     val tab: CredentialsTab,
@@ -61,18 +72,21 @@ data class CredentialsUiState(
     val confirmMismatch: Boolean = false,
     val error: FormError? = null,
     val busy: Boolean = false,
+    val twoFiles: TwoFilesState? = null,
 )
 
 /**
  * Sign in and register. The email and the tab survive process death. The passwords never leave
  * this ViewModel and are in no saved state. They go with the process. The form comes back quiet
- * and shows its problems again from the next try.
+ * and shows its problems again from the next try. The password stays held while "Two files, one
+ * detective" is open: keeping this phone's file asks the server again with it.
  */
 @HiltViewModel(assistedFactory = CredentialsViewModel.Factory::class)
 class CredentialsViewModel @AssistedInject constructor(
     @Assisted openOnRegister: Boolean,
     private val accounts: AccountRepository,
     private val register: RegisterUseCase,
+    private val signIn: SignInUseCase,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
     @AssistedFactory
@@ -150,14 +164,15 @@ class CredentialsViewModel @AssistedInject constructor(
             val result = runCatching {
                 when (sent.tab) {
                     CredentialsTab.REGISTER -> register(sent.email, sent.password)
-                    CredentialsTab.SIGN_IN -> accounts.signIn(AccountRules.cleanEmail(sent.email), sent.password)
+                    CredentialsTab.SIGN_IN -> signIn(sent.email, sent.password)
                 }
             }.getOrDefault(AccountResult.ServerTrouble)
             form.update { it.copy(busy = false) }
-            if (result == AccountResult.Done) {
-                events.send(if (sent.tab == CredentialsTab.REGISTER) SignedInBy.REGISTER else SignedInBy.SIGN_IN)
-            } else {
-                form.update { answered(it, result) }
+            when (result) {
+                AccountResult.Done ->
+                    events.send(if (sent.tab == CredentialsTab.REGISTER) SignedInBy.REGISTER else SignedInBy.SIGN_IN)
+                AccountResult.TwoFiles -> form.update { it.copy(twoFiles = TwoFilesState()) }
+                else -> form.update { answered(it, result) }
             }
         }
     }
@@ -167,14 +182,43 @@ class CredentialsViewModel @AssistedInject constructor(
         form.update { it.copy(error = FormError.LocalNetworkDenied) }
     }
 
-    private fun uiStateOf(f: Form) = CredentialsUiState(
-        tab = f.tab,
-        emailProblem = AccountRules.emailProblem(f.email).takeIf { f.tried } ?: f.apiEmail,
-        passwordProblem = AccountRules.passwordProblem(f.password).takeIf { f.tried } ?: f.apiPassword,
-        confirmMismatch = f.tried && f.tab == CredentialsTab.REGISTER && f.confirm != f.password,
-        error = f.error,
-        busy = f.busy,
-    )
+    /**
+     * An answer to "Two files, one detective", ignored while one is being sent. Keeping this
+     * phone's starts the account over with this phone's file, after the password just typed.
+     * Keeping the account's replaces this phone's file. Back signs out again, nothing changed.
+     */
+    fun onTwoFiles(answer: TwoFilesAnswer) {
+        if (form.value.twoFiles?.busy != false) return
+        if (answer == TwoFilesAnswer.BACK) {
+            form.update { it.copy(twoFiles = null) }
+            viewModelScope.launch { runCatching { accounts.cancelSignIn() } }
+            return
+        }
+        form.update { it.copy(twoFiles = TwoFilesState(busy = true)) }
+        viewModelScope.launch {
+            val result = runCatching {
+                if (answer == TwoFilesAnswer.KEEP_PHONE) {
+                    signIn.keepThisPhones(form.value.password)
+                } else {
+                    accounts.keepAccountFile()
+                }
+            }.getOrDefault(AccountResult.ServerTrouble)
+            when (result) {
+                AccountResult.Done -> {
+                    form.update { it.copy(twoFiles = null) }
+                    events.send(SignedInBy.SIGN_IN)
+                }
+                // The sign-in ended under it: back to the form, signed out.
+                AccountResult.SignedOut -> form.update { it.copy(twoFiles = null, error = FormError.ServerTrouble) }
+                else -> form.update { it.copy(twoFiles = TwoFilesState(error = dialogError(result))) }
+            }
+        }
+    }
+
+    /** Gone with the question still open, as a link from a notice can do: the sign-in is ended. */
+    override fun onCleared() {
+        if (form.value.twoFiles != null) accounts.leaveSignIn()
+    }
 
     private companion object {
         const val TAB = "tab"
@@ -182,6 +226,16 @@ class CredentialsViewModel @AssistedInject constructor(
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }
+
+private fun uiStateOf(f: Form) = CredentialsUiState(
+    tab = f.tab,
+    emailProblem = AccountRules.emailProblem(f.email).takeIf { f.tried } ?: f.apiEmail,
+    passwordProblem = AccountRules.passwordProblem(f.password).takeIf { f.tried } ?: f.apiPassword,
+    confirmMismatch = f.tried && f.tab == CredentialsTab.REGISTER && f.confirm != f.password,
+    error = f.error,
+    busy = f.busy,
+    twoFiles = f.twoFiles,
+)
 
 /** What the form holds. The passwords live only here, in no saved state. */
 private data class Form(
@@ -194,6 +248,7 @@ private data class Form(
     val apiPassword: FieldProblem? = null,
     val error: FormError? = null,
     val busy: Boolean = false,
+    val twoFiles: TwoFilesState? = null,
 )
 
 private fun localProblems(f: Form): Boolean =
@@ -213,6 +268,13 @@ private fun answered(f: Form, result: AccountResult): Form = when (result) {
     is AccountResult.TooManyTries -> f.copy(error = FormError.TooManyTries(result.waitSeconds))
     AccountResult.NoConnection -> f.copy(error = FormError.NoConnection)
     else -> f.copy(error = FormError.ServerTrouble)
+}
+
+/** The dialog's line for a choice that didn't go. */
+private fun dialogError(result: AccountResult): FormError = when (result) {
+    is AccountResult.TooManyTries -> FormError.TooManyTries(result.waitSeconds)
+    AccountResult.NoConnection -> FormError.NoConnection
+    else -> FormError.ServerTrouble
 }
 
 // The fields this form has. Anything else the API names is the profile's.

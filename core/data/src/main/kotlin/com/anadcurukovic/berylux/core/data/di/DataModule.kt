@@ -6,6 +6,8 @@ import com.anadcurukovic.berylux.core.data.OfflineCaseRepository
 import com.anadcurukovic.berylux.core.data.OfflineChallengeRepository
 import com.anadcurukovic.berylux.core.data.OfflineProfileRepository
 import com.anadcurukovic.berylux.core.data.OfflineSettingsRepository
+import com.anadcurukovic.berylux.core.data.sync.NetworkSignInSession
+import com.anadcurukovic.berylux.core.data.sync.SignInSession
 import com.anadcurukovic.berylux.core.domain.repository.AccountRepository
 import com.anadcurukovic.berylux.core.domain.repository.AchievementRepository
 import com.anadcurukovic.berylux.core.domain.repository.CaseRepository
@@ -32,4 +34,6 @@ internal interface DataModule {
     @Binds fun settingsRepository(impl: OfflineSettingsRepository): SettingsRepository
 
     @Binds fun accountRepository(impl: NetworkAccountRepository): AccountRepository
+
+    @Binds fun signInSession(impl: NetworkSignInSession): SignInSession
 }

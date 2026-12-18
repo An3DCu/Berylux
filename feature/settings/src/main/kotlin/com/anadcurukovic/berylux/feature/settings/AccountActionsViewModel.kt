@@ -14,12 +14,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-enum class AccountDialog { SIGN_OUT, DELETE }
+/** [NOT_SENT] comes after a sign-out's sync left changes behind. */
+enum class AccountDialog { SIGN_OUT, NOT_SENT, DELETE }
 
 /** A line in the delete dialog. */
 sealed interface DeleteError {
@@ -37,10 +39,12 @@ sealed interface DeleteError {
 /** What Settings says once the phone is a guest again. */
 enum class AccountMessage { SIGNED_OUT, DELETED, SIGNED_OUT_BY_HEADQUARTERS }
 
+/** [notSent] is how many changes the sign-out's sync left behind, for [AccountDialog.NOT_SENT]. */
 data class AccountActionsState(
     val dialog: AccountDialog? = null,
     val error: DeleteError? = null,
     val busy: Boolean = false,
+    val notSent: Int = 0,
 )
 
 /**
@@ -52,7 +56,9 @@ class AccountActionsViewModel @Inject constructor(
     private val accounts: AccountRepository,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
-    private val state = MutableStateFlow(AccountActionsState(dialog = savedState[DIALOG]))
+    private val state = MutableStateFlow(
+        AccountActionsState(dialog = savedState[DIALOG], notSent = savedState[NOT_SENT] ?: 0),
+    )
     private val messages = Channel<AccountMessage>(Channel.BUFFERED)
 
     val uiState: StateFlow<AccountActionsState> = state.asStateFlow()
@@ -73,6 +79,7 @@ class AccountActionsViewModel @Inject constructor(
         if (state.value.busy) return
         password = ""
         savedState[DIALOG] = null
+        savedState[NOT_SENT] = null
         state.value = AccountActionsState()
     }
 
@@ -81,13 +88,33 @@ class AccountActionsViewModel @Inject constructor(
         state.update { it.copy(error = it.error.takeUnless { e -> e == DeleteError.PasswordMissing }) }
     }
 
+    /** Sends what waits first. Signed out once everything went, or asks with how many didn't. */
     fun onConfirmSignOut() {
         if (state.value.busy) return
         state.update { it.copy(busy = true) }
         viewModelScope.launch {
-            runCatching { accounts.signOut() }
-            finish(AccountMessage.SIGNED_OUT)
+            // A sync that fails outright counts what waits as it stands: nothing is assumed sent.
+            val left = runCatching { accounts.sendWaiting() }.getOrElse { accounts.waitingChanges.first() }
+            if (left == 0) {
+                signOut()
+            } else {
+                savedState[DIALOG] = AccountDialog.NOT_SENT
+                savedState[NOT_SENT] = left
+                state.value = AccountActionsState(dialog = AccountDialog.NOT_SENT, notSent = left)
+            }
         }
+    }
+
+    /** "Sign out anyway": the changes not sent wait on this phone. */
+    fun onConfirmSignOutAnyway() {
+        if (state.value.busy) return
+        state.update { it.copy(busy = true) }
+        viewModelScope.launch { signOut() }
+    }
+
+    private suspend fun signOut() {
+        runCatching { accounts.signOut() }
+        finish(AccountMessage.SIGNED_OUT)
     }
 
     fun onConfirmDelete() {
@@ -117,18 +144,20 @@ class AccountActionsViewModel @Inject constructor(
     private suspend fun finish(message: AccountMessage) {
         password = ""
         savedState[DIALOG] = null
+        savedState[NOT_SENT] = null
         state.value = AccountActionsState()
         messages.send(message)
     }
 
-    private fun errorFor(result: AccountResult): DeleteError = when (result) {
-        AccountResult.WrongCredentials -> DeleteError.WrongPassword
-        is AccountResult.TooManyTries -> DeleteError.TooManyTries(result.waitSeconds)
-        AccountResult.NoConnection -> DeleteError.NoConnection
-        else -> DeleteError.ServerTrouble
-    }
-
     private companion object {
         const val DIALOG = "account_dialog"
+        const val NOT_SENT = "not_sent"
     }
+}
+
+private fun errorFor(result: AccountResult): DeleteError = when (result) {
+    AccountResult.WrongCredentials -> DeleteError.WrongPassword
+    is AccountResult.TooManyTries -> DeleteError.TooManyTries(result.waitSeconds)
+    AccountResult.NoConnection -> DeleteError.NoConnection
+    else -> DeleteError.ServerTrouble
 }

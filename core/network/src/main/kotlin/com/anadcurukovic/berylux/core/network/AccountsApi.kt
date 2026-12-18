@@ -19,6 +19,9 @@ internal interface AccountsApi {
     @HTTP(method = "DELETE", path = "account", hasBody = true)
     suspend fun deleteAccount(@Body body: PasswordBody): Response<Unit>
 
+    @POST("account/reset")
+    suspend fun reset(@Body body: ResetBody): Response<ResetAnswer>
+
     companion object {
         const val REGISTER = "auth/register"
         const val LOGIN = "auth/login"

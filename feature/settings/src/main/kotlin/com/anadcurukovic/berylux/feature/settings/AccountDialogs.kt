@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentType
@@ -45,6 +46,7 @@ internal fun AccountDialogs(
     onConfirmSignOut: () -> Unit,
     onConfirmDelete: () -> Unit,
     onDismiss: () -> Unit,
+    onConfirmSignOutAnyway: () -> Unit = {},
 ) {
     when (state.dialog) {
         AccountDialog.SIGN_OUT -> AlertDialog(
@@ -55,6 +57,28 @@ internal fun AccountDialogs(
             confirmButton = {
                 TextButton(onClick = onConfirmSignOut, enabled = !state.busy) {
                     Text(stringResource(R.string.settings_account_sign_out))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss, enabled = !state.busy) {
+                    Text(stringResource(R.string.settings_sign_out_dismiss))
+                }
+            },
+        )
+        // Built as the sign-out dialog above: the count leads, and the changes wait on this phone.
+        AccountDialog.NOT_SENT -> AlertDialog(
+            onDismissRequest = onDismiss,
+            title = {
+                Text(
+                    pluralStringResource(R.plurals.settings_not_sent_title, state.notSent, state.notSent),
+                    style = BeryluxType.Title,
+                )
+            },
+            shape = DialogShape,
+            text = { Text(pluralStringResource(R.plurals.settings_not_sent_text, state.notSent)) },
+            confirmButton = {
+                TextButton(onClick = onConfirmSignOutAnyway, enabled = !state.busy) {
+                    Text(stringResource(R.string.settings_sign_out_anyway))
                 }
             },
             dismissButton = {

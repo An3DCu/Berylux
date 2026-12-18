@@ -19,8 +19,9 @@ import com.anadcurukovic.berylux.core.designsystem.hud
 
 /**
  * The Account card, at the top of Settings. A guest gets Sign in and Register, each opening its
- * own tab. A signed-in phone shows its email above Sign out and Delete account, and how many of
- * its changes wait to be sent, only when some do.
+ * own tab, and its line says when a sign-in the app closed was ended. A signed-in phone shows its
+ * email above Sign out and Delete account, and how many of its changes wait to be sent, only when
+ * some do.
  */
 @Composable
 internal fun AccountCard(card: AccountState, actions: AccountCardActions) {
@@ -29,7 +30,12 @@ internal fun AccountCard(card: AccountState, actions: AccountCardActions) {
         Text(stringResource(R.string.settings_account_title), style = BeryluxType.Title)
         val email = card.email
         if (email == null) {
-            Text(stringResource(R.string.settings_account_guest), style = BeryluxType.Text, color = colors.inkFaded)
+            val guestLine = if (card.unfinished) {
+                R.string.settings_account_unfinished
+            } else {
+                R.string.settings_account_guest
+            }
+            Text(stringResource(guestLine), style = BeryluxType.Text, color = colors.inkFaded)
             CardButtons {
                 StampButton(stringResource(R.string.settings_account_sign_in), onClick = actions.onSignIn)
                 StampOutlineButton(stringResource(R.string.settings_account_register), onClick = actions.onRegister)

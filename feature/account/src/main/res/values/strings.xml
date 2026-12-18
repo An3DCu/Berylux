@@ -21,5 +21,9 @@
     <!-- Debug builds on Android 17, when its local network prompt was denied. -->
     <string name="credentials_local_network_denied">Android won\'t let Berylux reach headquarters.</string>
     <string name="credentials_open_settings">Open Android settings</string>
+    <string name="credentials_two_files_title">Two files, one detective</string>
+    <string name="credentials_two_files_text">This phone and the account each have a file. Keep one. The other is gone for good.</string>
+    <string name="credentials_keep_phone">Keep this phone\'s</string>
+    <string name="credentials_keep_account">Keep the account\'s</string>
     <string name="credentials_profile_turned_back">Headquarters turned your file back. Check your name in Profile.</string>
 </resources>
