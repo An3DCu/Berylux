@@ -4,6 +4,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.Dispatchers
@@ -120,11 +121,33 @@ internal class TokenStore @Inject constructor(
         .distinctUntilChanged()
         .flowOn(Dispatchers.IO)
 
-    /** The signed-in account's id, the access token's subject, or null when signed out. */
+    /**
+     * The signed-in account's id, the access token's subject. Null when signed out, and while the
+     * sign-in is undecided: nothing syncs until the file question is settled.
+     */
     val account: Flow<String?> = dataStore.data
-        .map { stored -> stored[ACCESS]?.let(::openOrNull)?.let(NetworkSyncServer::subjectOf) }
+        .map { stored ->
+            stored[ACCESS]
+                ?.takeUnless { stored[UNDECIDED] == true }
+                ?.let(::openOrNull)
+                ?.let(NetworkSyncServer::subjectOf)
+        }
         .distinctUntilChanged()
         .flowOn(Dispatchers.IO)
+
+    /** A sign-in the app closed before its file question was settled. Settings says so until the next one. */
+    val unfinished: Flow<Boolean> = dataStore.data.map { it[UNFINISHED] == true }.distinctUntilChanged()
+
+    suspend fun undecided(): Boolean = dataStore.data.first()[UNDECIDED] == true
+
+    /** The file question is settled: sync can run for this account. */
+    suspend fun decided() {
+        dataStore.edit { it.remove(UNDECIDED) }
+    }
+
+    suspend fun markUnfinished() {
+        dataStore.edit { it[UNFINISHED] = true }
+    }
 
     suspend fun current(): Tokens? {
         val stored = dataStore.data.first()
@@ -149,7 +172,10 @@ internal class TokenStore @Inject constructor(
         }
     }
 
-    /** The first pair, from a register or a sign in, with the email it was for. */
+    /**
+     * The first pair, from a register or a sign in, with the email it was for. The sign-in stays
+     * undecided until the phone settles which file the account keeps.
+     */
     suspend fun signIn(tokens: Tokens, email: String) {
         val access = cipher.encrypt(tokens.access)
         val refresh = cipher.encrypt(tokens.refresh)
@@ -158,6 +184,19 @@ internal class TokenStore @Inject constructor(
             it[ACCESS] = access
             it[REFRESH] = refresh
             it[EMAIL] = sealedEmail
+            it[UNDECIDED] = true
+            it.remove(UNFINISHED)
+        }
+    }
+
+    /** The pair a reset gave, which replaces the one the reset ended. The question is settled with it. */
+    suspend fun keepAfterReset(tokens: Tokens) {
+        val access = cipher.encrypt(tokens.access)
+        val refresh = cipher.encrypt(tokens.refresh)
+        dataStore.edit {
+            it[ACCESS] = access
+            it[REFRESH] = refresh
+            it.remove(UNDECIDED)
         }
     }
 
@@ -166,6 +205,7 @@ internal class TokenStore @Inject constructor(
             it.remove(ACCESS)
             it.remove(REFRESH)
             it.remove(EMAIL)
+            it.remove(UNDECIDED)
         }
     }
 
@@ -179,5 +219,7 @@ internal class TokenStore @Inject constructor(
         val ACCESS = stringPreferencesKey("access")
         val REFRESH = stringPreferencesKey("refresh")
         val EMAIL = stringPreferencesKey("email")
+        val UNDECIDED = booleanPreferencesKey("undecided")
+        val UNFINISHED = booleanPreferencesKey("sign_in_unfinished")
     }
 }

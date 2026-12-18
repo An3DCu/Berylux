@@ -128,6 +128,7 @@ fun SettingsScreen(
         onConfirmSignOut = account::onConfirmSignOut,
         onConfirmDelete = account::onConfirmDelete,
         onDismiss = account::onDismiss,
+        onConfirmSignOutAnyway = account::onConfirmSignOutAnyway,
     )
 }
 

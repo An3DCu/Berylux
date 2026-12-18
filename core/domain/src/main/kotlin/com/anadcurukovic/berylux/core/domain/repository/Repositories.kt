@@ -7,6 +7,7 @@ import com.anadcurukovic.berylux.core.model.Challenge
 import com.anadcurukovic.berylux.core.model.Difficulty
 import com.anadcurukovic.berylux.core.model.MotionMode
 import com.anadcurukovic.berylux.core.model.NewAccount
+import com.anadcurukovic.berylux.core.model.PhoneProfile
 import com.anadcurukovic.berylux.core.model.Profile
 import com.anadcurukovic.berylux.core.model.ThemeMode
 import com.anadcurukovic.berylux.core.model.UserSettings
@@ -133,9 +134,38 @@ interface AccountRepository {
     /** How many of this phone's changes wait to be sent. Set-aside ones don't count. */
     val waitingChanges: Flow<Int>
 
+    /** A sign-in the app closed before its file question was settled. Settings says so until the next one. */
+    val signInUnfinished: Flow<Boolean>
+
     suspend fun register(account: NewAccount): AccountResult
 
-    suspend fun signIn(email: String, password: String): AccountResult
+    /**
+     * Signs in and settles which file the account keeps, without asking when only one side has a
+     * file. [AccountResult.TwoFiles] when both do: [keepPhoneFile], [keepAccountFile] or
+     * [cancelSignIn] settles it.
+     */
+    suspend fun signIn(email: String, password: String, phone: PhoneProfile): AccountResult
+
+    /** The account starts over with this phone's file, after [password] again. */
+    suspend fun keepPhoneFile(password: String, phone: PhoneProfile): AccountResult
+
+    /** The account's file replaces this phone's. */
+    suspend fun keepAccountFile(): AccountResult
+
+    /** Back on "Two files, one detective": signed out again, nothing changed. */
+    suspend fun cancelSignIn()
+
+    /** The question's screen went without an answer: signed out again, nothing changed, in the background. */
+    fun leaveSignIn()
+
+    /** Sends what waits, now. Returns how many changes are still waiting after it. */
+    suspend fun sendWaiting(): Int
+
+    /**
+     * At app start: a sign-in that never settled its file question is ended, and Settings says so.
+     * So is one whose account doesn't own this phone's ids, from before the question existed.
+     */
+    suspend fun dropUnfinishedSignIn()
 
     /** Ends this phone's chain on the server and forgets the tokens, even with no connection. */
     suspend fun signOut(): AccountResult

@@ -5,6 +5,7 @@ import com.anadcurukovic.berylux.core.model.AccountField
 import com.anadcurukovic.berylux.core.model.AccountResult
 import com.anadcurukovic.berylux.core.model.FieldProblem
 import com.anadcurukovic.berylux.core.model.NewAccount
+import com.anadcurukovic.berylux.core.model.PhoneProfile
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -21,6 +22,8 @@ import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import org.junit.After
 import org.junit.Test
+import java.time.Instant
+import java.util.Base64
 import java.util.concurrent.atomic.AtomicInteger
 
 class AccountsDataSourceTest {
@@ -315,5 +318,100 @@ class AccountsDataSourceTest {
         accounts.logOut()
 
         assertThat(accounts.signedInAs.first()).isNull()
+    }
+
+    // The sign-in's file question, beside the data source it signs in through: one server, one token store.
+    private val signInFile = SignInFile(Connection.to(server.url("/").toString(), tokens), tokens)
+
+    private val phone = PhoneProfile("Marlowe", 7, 11, "Europe/Sarajevo", 4)
+
+    private fun resetAnswer(access: String, refresh: String) = answer(
+        200,
+        """{"accessToken":"$access","tokenType":"Bearer","expiresIn":900,"refreshToken":"$refresh",""" +
+            """"refreshExpiresIn":2592000,"cursor":20,"fileStartedAt":"2026-12-18T21:18:58.419877Z",""" +
+            """"profileUpdatedAt":"2026-12-18T21:18:58.419877Z"}""",
+    )
+
+    @Test
+    fun `a sign-in is undecided until its file question is settled`() = runBlocking {
+        server.enqueue(pair("access-1", "refresh-1"))
+
+        assertThat(accounts.logIn("player@example.com", "correct horse battery")).isEqualTo(AccountResult.Done)
+
+        assertThat(tokens.undecided()).isTrue()
+        signInFile.decided()
+        assertThat(tokens.undecided()).isFalse()
+    }
+
+    @Test
+    fun `a reset sends the password and the profile, and keeps the new pair only when told`() = runBlocking {
+        server.enqueue(pair("access-1", "refresh-1"))
+        accounts.logIn("player@example.com", "correct horse battery")
+        server.takeRequest()
+        server.enqueue(resetAnswer("access-2", "refresh-2"))
+
+        val done = (signInFile.reset("correct horse battery", phone) as ResetOutcome.Done).done
+
+        val sent = server.takeRequest()
+        assertThat(sent.url.encodedPath).isEqualTo("/account/reset")
+        assertThat(sent.bearer()).isEqualTo("Bearer access-1")
+        assertThat(sent.json()["password"]!!.jsonPrimitive.content).isEqualTo("correct horse battery")
+        assertThat(sent.json()["profile"]!!.jsonObject["pickSeed"]!!.jsonPrimitive.content).isEqualTo("11")
+        assertThat(listOf(done.cursor, done.fileStartedAt))
+            .containsExactly(20L, Instant.parse("2026-12-18T21:18:58.419877Z"))
+        // The phone makes its own file ready first: until then the old pair and the question stay.
+        assertThat(tokens.current()!!.access).isEqualTo("access-1")
+        assertThat(tokens.undecided()).isTrue()
+
+        done.keep()
+
+        assertThat(tokens.current()).isEqualTo(Tokens("access-2", "refresh-2"))
+        assertThat(tokens.undecided()).isFalse()
+    }
+
+    @Test
+    fun `a reset that can't reach the server keeps everything as it was`() = runBlocking {
+        server.enqueue(pair("access-1", "refresh-1"))
+        accounts.logIn("player@example.com", "correct horse battery")
+        server.close()
+
+        assertThat(signInFile.reset("correct horse battery", phone))
+            .isEqualTo(ResetOutcome.Failed(AccountResult.NoConnection))
+
+        assertThat(tokens.current()!!.access).isEqualTo("access-1")
+        assertThat(tokens.undecided()).isTrue()
+    }
+
+    /** An access token shaped as the API's, for [account]: the start check reads its subject. */
+    private fun jwtFor(account: String): String {
+        val encoder = Base64.getUrlEncoder().withoutPadding()
+        val header = encoder.encodeToString("""{"alg":"HS256"}""".toByteArray())
+        val payload = encoder.encodeToString("""{"sub":"$account"}""".toByteArray())
+        return "$header.$payload.signature"
+    }
+
+    @Test
+    fun `at start, a sign-in left undecided or not owning the ids is ended and remembered`() = runBlocking {
+        val owner = "11111111-1111-4111-8111-111111111111"
+        server.enqueue(pair(jwtFor(owner), "refresh-1"))
+        accounts.logIn("player@example.com", "correct horse battery")
+        signInFile.decided()
+        assertThat(signInFile.dropUnsettled(owner = owner)).isFalse()
+        assertThat(tokens.current()).isNotNull()
+
+        // Signed in before the question existed: settled, but another account owns the ids.
+        server.enqueue(answer(204))
+        assertThat(signInFile.dropUnsettled(owner = null)).isTrue()
+        assertThat(tokens.current()).isNull()
+        assertThat(signInFile.unfinished.first()).isTrue()
+
+        server.enqueue(pair(jwtFor(owner), "refresh-2"))
+        accounts.logIn("player@example.com", "correct horse battery")
+        assertThat(signInFile.unfinished.first()).isFalse()
+        server.enqueue(answer(204))
+
+        // Undecided, the owning account or not.
+        assertThat(signInFile.dropUnsettled(owner = owner)).isTrue()
+        assertThat(tokens.current()).isNull()
     }
 }

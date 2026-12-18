@@ -11,6 +11,15 @@ data class NewAccount(
     val dayStartHour: Int,
 )
 
+/** The phone's profile as the API takes it: at register, and when the account takes this phone's file. */
+data class PhoneProfile(
+    val name: String,
+    val sigilSeed: Long,
+    val pickSeed: Long,
+    val timeZone: String,
+    val dayStartHour: Int,
+)
+
 /** How the phone got signed in, for the message Settings shows afterwards. */
 enum class SignedInBy {
     REGISTER,
@@ -60,4 +69,7 @@ sealed interface AccountResult {
 
     /** This build has no server to talk to. */
     data object NoServer : AccountResult
+
+    /** Sign in: this phone and the account each have a file. The player keeps one. */
+    data object TwoFiles : AccountResult
 }

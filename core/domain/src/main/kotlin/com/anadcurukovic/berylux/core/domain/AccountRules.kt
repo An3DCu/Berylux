@@ -7,6 +7,7 @@ import com.anadcurukovic.berylux.core.domain.repository.TimeSource
 import com.anadcurukovic.berylux.core.model.AccountResult
 import com.anadcurukovic.berylux.core.model.FieldProblem
 import com.anadcurukovic.berylux.core.model.NewAccount
+import com.anadcurukovic.berylux.core.model.PhoneProfile
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import java.time.ZoneId
@@ -91,18 +92,51 @@ class RegisterUseCase @Inject constructor(
     private val time: TimeSource,
 ) {
     suspend operator fun invoke(email: String, password: String): AccountResult {
-        val profile = profiles.profile.filterNotNull().first()
-        val hour = settings.settings.first().startHourAt(time.now())
+        val phone = phoneProfile(profiles, settings, time)
         return accounts.register(
             NewAccount(
                 email = AccountRules.cleanEmail(email),
                 password = password,
-                name = profile.name,
-                sigilSeed = profile.sigilSeed,
-                pickSeed = profile.pickSeed,
-                timeZone = AccountRules.zoneIdFor(time.zone()),
-                dayStartHour = hour,
+                name = phone.name,
+                sigilSeed = phone.sigilSeed,
+                pickSeed = phone.pickSeed,
+                timeZone = phone.timeZone,
+                dayStartHour = phone.dayStartHour,
             ),
         )
     }
+}
+
+/**
+ * Signs in to an account, and settles which file it keeps. The phone's profile goes with the
+ * sign-in: the account takes it when the account takes this phone's file.
+ */
+class SignInUseCase @Inject constructor(
+    private val accounts: AccountRepository,
+    private val profiles: ProfileRepository,
+    private val settings: SettingsRepository,
+    private val time: TimeSource,
+) {
+    suspend operator fun invoke(email: String, password: String): AccountResult =
+        accounts.signIn(AccountRules.cleanEmail(email), password, phoneProfile(profiles, settings, time))
+
+    /** "Keep this phone's": the account starts over with this phone's file, after the password just typed. */
+    suspend fun keepThisPhones(password: String): AccountResult =
+        accounts.keepPhoneFile(password, phoneProfile(profiles, settings, time))
+}
+
+/** The profile's name, both seeds, the time zone and the hour the day starts now. */
+private suspend fun phoneProfile(
+    profiles: ProfileRepository,
+    settings: SettingsRepository,
+    time: TimeSource,
+): PhoneProfile {
+    val profile = profiles.profile.filterNotNull().first()
+    return PhoneProfile(
+        name = profile.name,
+        sigilSeed = profile.sigilSeed,
+        pickSeed = profile.pickSeed,
+        timeZone = AccountRules.zoneIdFor(time.zone()),
+        dayStartHour = settings.settings.first().startHourAt(time.now()),
+    )
 }

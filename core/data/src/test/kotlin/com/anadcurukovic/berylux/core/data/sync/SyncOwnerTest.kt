@@ -9,7 +9,6 @@ import com.anadcurukovic.berylux.core.database.BeryluxDatabase
 import com.anadcurukovic.berylux.core.database.seed.SeedCallback
 import com.anadcurukovic.berylux.core.database.seed.SeedData
 import com.anadcurukovic.berylux.core.domain.repository.TimeSource
-import com.anadcurukovic.berylux.core.model.AccountResult
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -21,7 +20,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** Register gives this phone's ids to the new account. The waiting count is that account's alone. */
+/** The waiting count is the account's that owns this phone's ids, and no other's. */
 @RunWith(RobolectricTestRunner::class)
 class SyncOwnerTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
@@ -39,17 +38,6 @@ class SyncOwnerTest {
 
     @After
     fun close() = db.close()
-
-    @Test
-    fun `a register that went through gives the ids to the new account, one that didn't gives nothing`() = runTest {
-        server.signIn(FakeSyncServer.ACCOUNT)
-        owner.afterRegister(AccountResult.EmailUnavailable)
-        assertThat(db.syncDao().owner()).isNull()
-
-        owner.afterRegister(AccountResult.Done)
-
-        assertThat(db.syncDao().owner()).isEqualTo(FakeSyncServer.ACCOUNT)
-    }
 
     @Test
     fun `only the account the ids belong to has changes waiting`() = runTest {

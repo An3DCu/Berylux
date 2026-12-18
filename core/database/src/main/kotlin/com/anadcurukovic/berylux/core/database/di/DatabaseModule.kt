@@ -8,6 +8,7 @@ import com.anadcurukovic.berylux.core.database.dao.AchievementDao
 import com.anadcurukovic.berylux.core.database.dao.CaseDao
 import com.anadcurukovic.berylux.core.database.dao.CategoryDao
 import com.anadcurukovic.berylux.core.database.dao.ChallengeDao
+import com.anadcurukovic.berylux.core.database.dao.FileDao
 import com.anadcurukovic.berylux.core.database.dao.ProfileDao
 import com.anadcurukovic.berylux.core.database.dao.PullDao
 import com.anadcurukovic.berylux.core.database.dao.SyncDao
@@ -44,4 +45,6 @@ internal object DatabaseModule {
     @Provides fun syncDao(db: BeryluxDatabase): SyncDao = db.syncDao()
 
     @Provides fun pullDao(db: BeryluxDatabase): PullDao = db.pullDao()
+
+    @Provides fun fileDao(db: BeryluxDatabase): FileDao = db.fileDao()
 }

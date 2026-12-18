@@ -1,7 +1,9 @@
 package com.anadcurukovic.berylux.feature.account
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelStore
 import com.anadcurukovic.berylux.core.domain.RegisterUseCase
+import com.anadcurukovic.berylux.core.domain.SignInUseCase
 import com.anadcurukovic.berylux.core.model.AccountField
 import com.anadcurukovic.berylux.core.model.AccountResult
 import com.anadcurukovic.berylux.core.model.FieldProblem
@@ -14,6 +16,7 @@ import com.anadcurukovic.berylux.core.testing.FakeTimeSource
 import com.anadcurukovic.berylux.core.testing.MainDispatcherRule
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -31,11 +34,12 @@ class CredentialsViewModelTest {
         Profile(id = 1, name = "Marlowe", lux = 0, pickSeed = 11, createdAt = Instant.EPOCH),
     )
     private val register = RegisterUseCase(accounts, profiles, FakeSettingsRepository(), FakeTimeSource())
+    private val signIn = SignInUseCase(accounts, profiles, FakeSettingsRepository(), FakeTimeSource())
     private val savedState = SavedStateHandle()
     private val done = mutableListOf<SignedInBy>()
 
     private fun viewModel(openOnRegister: Boolean = false) =
-        CredentialsViewModel(openOnRegister, accounts, register, savedState)
+        CredentialsViewModel(openOnRegister, accounts, register, signIn, savedState)
 
     private fun TestScope.watch(viewModel: CredentialsViewModel) {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
@@ -51,7 +55,7 @@ class CredentialsViewModelTest {
     @Test
     fun `it opens on the tab the card asked for`() {
         assertThat(viewModel(openOnRegister = false).uiState.value.tab).isEqualTo(CredentialsTab.SIGN_IN)
-        assertThat(CredentialsViewModel(true, accounts, register, SavedStateHandle()).uiState.value.tab)
+        assertThat(CredentialsViewModel(true, accounts, register, signIn, SavedStateHandle()).uiState.value.tab)
             .isEqualTo(CredentialsTab.REGISTER)
     }
 
@@ -234,5 +238,74 @@ class CredentialsViewModelTest {
         vm.send()
         assertThat(accounts.signIns).hasSize(1)
         assertThat(done).containsExactly(SignedInBy.SIGN_IN)
+    }
+
+    @Test
+    fun `two files open the question, and keeping this phone's sends the password just typed`() = runTest {
+        val vm = viewModel()
+        watch(vm)
+        accounts.answer = AccountResult.TwoFiles
+        vm.fill("player@example.com", "correct horse battery")
+
+        vm.onSubmit()
+
+        assertThat(vm.uiState.value.twoFiles).isEqualTo(TwoFilesState())
+        assertThat(done).isEmpty()
+        vm.onTwoFiles(TwoFilesAnswer.KEEP_PHONE)
+        assertThat(accounts.kept).containsExactly("phone:correct horse battery")
+        assertThat(vm.uiState.value.twoFiles).isNull()
+        assertThat(done).containsExactly(SignedInBy.SIGN_IN)
+    }
+
+    @Test
+    fun `a choice that can't go keeps the question open with its line, and Back signs out again`() = runTest {
+        val vm = viewModel()
+        watch(vm)
+        accounts.answer = AccountResult.TwoFiles
+        vm.fill("player@example.com", "correct horse battery")
+        vm.onSubmit()
+        accounts.fileAnswer = AccountResult.NoConnection
+
+        vm.onTwoFiles(TwoFilesAnswer.KEEP_ACCOUNT)
+
+        assertThat(vm.uiState.value.twoFiles).isEqualTo(TwoFilesState(error = FormError.NoConnection))
+        assertThat(accounts.kept).containsExactly("account")
+        vm.onTwoFiles(TwoFilesAnswer.BACK)
+        assertThat(vm.uiState.value.twoFiles).isNull()
+        assertThat(accounts.signedInAs.first()).isNull()
+        assertThat(done).isEmpty()
+    }
+
+    @Test
+    fun `while a choice is sent, both buttons wait and Back does nothing`() = runTest {
+        val vm = viewModel()
+        watch(vm)
+        accounts.answer = AccountResult.TwoFiles
+        vm.fill("player@example.com", "correct horse battery")
+        vm.onSubmit()
+        accounts.hold = CompletableDeferred()
+
+        vm.onTwoFiles(TwoFilesAnswer.KEEP_ACCOUNT)
+        vm.onTwoFiles(TwoFilesAnswer.KEEP_PHONE)
+        vm.onTwoFiles(TwoFilesAnswer.BACK)
+
+        assertThat(vm.uiState.value.twoFiles).isEqualTo(TwoFilesState(busy = true))
+        assertThat(accounts.kept).containsExactly("account")
+        accounts.hold!!.complete(Unit)
+        assertThat(done).containsExactly(SignedInBy.SIGN_IN)
+    }
+
+    @Test
+    fun `a screen gone with the question open ends the sign-in`() = runTest {
+        val vm = viewModel()
+        watch(vm)
+        accounts.answer = AccountResult.TwoFiles
+        vm.fill("player@example.com", "correct horse battery")
+        vm.onSubmit()
+        val store = ViewModelStore().apply { put("credentials", vm) }
+
+        store.clear()
+
+        assertThat(accounts.signedInAs.first()).isNull()
     }
 }

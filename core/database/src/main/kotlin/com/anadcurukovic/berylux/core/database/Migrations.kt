@@ -59,7 +59,7 @@ internal val MIGRATION_2_3 = object : Migration(2, 3) {
  * its own. Eight, four, four, four and twelve hex digits, the third group starting with 4 and the
  * fourth with 8, 9, a or b.
  */
-private const val NEW_UUID = "lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || " +
+internal const val NEW_UUID = "lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || " +
     "substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || " +
     "substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6)))"
 
@@ -155,5 +155,17 @@ internal val MIGRATION_4_5 = object : Migration(4, 5) {
     override fun migrate(connection: SQLiteConnection) = statements.forEach(connection::execSQL)
 }
 
+/**
+ * Version 5 to 6: each account keeps when its file started, as the server last said. A different
+ * start at sign-in means another phone started the file over.
+ */
+internal val MIGRATION_5_6 = object : Migration(5, 6) {
+    private val statement = "ALTER TABLE `sync_accounts` ADD COLUMN `file_started_at` TEXT"
+
+    override fun migrate(db: SupportSQLiteDatabase) = db.execSQL(statement)
+
+    override fun migrate(connection: SQLiteConnection) = connection.execSQL(statement)
+}
+
 /** Every migration, oldest first. A new version adds its migration here. */
-internal val ALL_MIGRATIONS = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+internal val ALL_MIGRATIONS = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)

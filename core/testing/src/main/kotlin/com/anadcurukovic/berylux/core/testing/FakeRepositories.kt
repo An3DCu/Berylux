@@ -17,6 +17,7 @@ import com.anadcurukovic.berylux.core.model.Difficulty
 import com.anadcurukovic.berylux.core.model.MY_CASES_CATEGORY_ID
 import com.anadcurukovic.berylux.core.model.MotionMode
 import com.anadcurukovic.berylux.core.model.NewAccount
+import com.anadcurukovic.berylux.core.model.PhoneProfile
 import com.anadcurukovic.berylux.core.model.Profile
 import com.anadcurukovic.berylux.core.model.ThemeMode
 import com.anadcurukovic.berylux.core.model.UserSettings
@@ -230,6 +231,7 @@ class FakeSettingsRepository(initial: UserSettings = UserSettings()) : SettingsR
  * An account server in memory. Every call answers [answer]. A [Done][AccountResult.Done] signs the
  * phone in with the email sent. While [hold] is set, calls wait for it, for tests of a busy form.
  */
+@Suppress("TooManyFunctions") // Each function here is one of AccountRepository's: a fake implements them all.
 class FakeAccountRepository(override val available: Boolean = true, signedInAs: String? = null) : AccountRepository {
     private val email = MutableStateFlow(signedInAs)
     override val signedInAs: Flow<String?> = email
@@ -247,14 +249,63 @@ class FakeAccountRepository(override val available: Boolean = true, signedInAs: 
     /** Every email and password sign in was called with, in order. */
     val signIns = mutableListOf<Pair<String, String>>()
 
+    /** A sign-in the app closed before it was settled: set it to see the Account card's line. */
+    val unfinished = MutableStateFlow(false)
+    override val signInUnfinished: Flow<Boolean> = unfinished
+
+    /** What "Keep this phone's" and "Keep the account's" answer. */
+    var fileAnswer: AccountResult = AccountResult.Done
+
+    /** Each file kept, in order: "phone" with its password, or "account". */
+    val kept = mutableListOf<String>()
+
+    /** How many changes sending what waits leaves behind, or a sync that throws. */
+    var leftAfterSending = 0
+    var sendingThrows = false
+
+    /** How many times what waits was sent, and how many unsettled sign-ins were ended at start. */
+    var sends = 0
+    var drops = 0
+
     override suspend fun register(account: NewAccount): AccountResult {
         registered += account
         return reply(account.email)
     }
 
-    override suspend fun signIn(email: String, password: String): AccountResult {
+    override suspend fun signIn(email: String, password: String, phone: PhoneProfile): AccountResult {
         signIns += email to password
         return reply(email)
+    }
+
+    override suspend fun keepPhoneFile(password: String, phone: PhoneProfile): AccountResult {
+        kept += "phone:$password"
+        hold?.await()
+        return fileAnswer
+    }
+
+    override suspend fun keepAccountFile(): AccountResult {
+        kept += "account"
+        hold?.await()
+        return fileAnswer
+    }
+
+    override suspend fun cancelSignIn() {
+        email.value = null
+    }
+
+    override fun leaveSignIn() {
+        email.value = null
+    }
+
+    override suspend fun sendWaiting(): Int {
+        sends++
+        hold?.await()
+        check(!sendingThrows) { "the sync threw" }
+        return leftAfterSending
+    }
+
+    override suspend fun dropUnfinishedSignIn() {
+        drops++
     }
 
     /** Like the network layer: the tokens go whatever the server says. */
@@ -275,9 +326,10 @@ class FakeAccountRepository(override val available: Boolean = true, signedInAs: 
         return answer
     }
 
+    /** Signed in by a done answer, and while "Two files, one detective" is open. */
     private suspend fun reply(sent: String): AccountResult {
         hold?.await()
-        if (answer == AccountResult.Done) email.value = sent
+        if (answer == AccountResult.Done || answer == AccountResult.TwoFiles) email.value = sent
         return answer
     }
 }

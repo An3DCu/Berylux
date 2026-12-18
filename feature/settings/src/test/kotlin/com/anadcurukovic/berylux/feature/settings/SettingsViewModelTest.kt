@@ -2,6 +2,7 @@ package com.anadcurukovic.berylux.feature.settings
 
 import com.anadcurukovic.berylux.core.domain.ChangeDayStartHourUseCase
 import com.anadcurukovic.berylux.core.model.MotionMode
+import com.anadcurukovic.berylux.core.model.PhoneProfile
 import com.anadcurukovic.berylux.core.model.ThemeMode
 import com.anadcurukovic.berylux.core.model.UserSettings
 import com.anadcurukovic.berylux.core.testing.FakeAccountRepository
@@ -124,7 +125,7 @@ class SettingsViewModelTest {
         val account = { (viewModel.uiState.value as SettingsUiState.Content).account }
         assertThat(account()).isEqualTo(AccountState(email = null))
 
-        accounts.signIn("player@example.com", "correct horse battery")
+        accounts.signIn("player@example.com", "correct horse battery", PHONE)
 
         assertThat(account()).isEqualTo(AccountState(email = "player@example.com"))
     }
@@ -135,10 +136,26 @@ class SettingsViewModelTest {
         val viewModel = SettingsViewModel(settings, ChangeDayStartHourUseCase(settings, time), time, accounts)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         val account = { (viewModel.uiState.value as SettingsUiState.Content).account }
-        accounts.signIn("player@example.com", "correct horse battery")
+        accounts.signIn("player@example.com", "correct horse battery", PHONE)
 
         accounts.waiting.value = 3
 
         assertThat(account()).isEqualTo(AccountState(email = "player@example.com", waiting = 3))
+    }
+
+    @Test
+    fun `the Account card says when a sign-in the app closed was ended`() = runTest {
+        val accounts = FakeAccountRepository(available = true)
+        val viewModel = SettingsViewModel(settings, ChangeDayStartHourUseCase(settings, time), time, accounts)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+
+        accounts.unfinished.value = true
+
+        assertThat((viewModel.uiState.value as SettingsUiState.Content).account)
+            .isEqualTo(AccountState(email = null, unfinished = true))
+    }
+
+    private companion object {
+        val PHONE = PhoneProfile("Marlowe", 7, 11, "Europe/Sarajevo", 4)
     }
 }

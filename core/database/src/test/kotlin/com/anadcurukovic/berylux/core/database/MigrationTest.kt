@@ -240,4 +240,19 @@ class MigrationTest {
         assertThat(migrated.longs("SELECT count(*) FROM sync_batch")).containsExactly(0L)
         migrated.close()
     }
+
+    @Test
+    fun `5 to 6 keeps every account, with no file start until a pull brings one`() {
+        helper.createDatabase(5).apply {
+            execSQL("INSERT INTO sync_accounts (account, cursor, owns_ids, server_lux) VALUES ('a-1', 41, 1, 58)")
+            close()
+        }
+
+        val migrated = helper.runMigrationsAndValidate(6, ALL_MIGRATIONS)
+
+        assertThat(migrated.longs("SELECT cursor FROM sync_accounts WHERE owns_ids = 1 AND server_lux = 58"))
+            .containsExactly(41L)
+        assertThat(migrated.texts("SELECT file_started_at FROM sync_accounts")).containsExactly(null)
+        migrated.close()
+    }
 }

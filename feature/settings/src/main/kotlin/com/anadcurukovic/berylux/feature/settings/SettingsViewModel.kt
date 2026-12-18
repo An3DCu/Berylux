@@ -49,8 +49,11 @@ sealed interface SettingsUiState {
  * The Account card: [email] is who the phone signed in as, null for a guest. The card is null,
  * and hidden, in a build without a server.
  */
-/** [waiting] is how many changes wait to be sent: shown only when signed in, and only when some do. */
-data class AccountState(val email: String?, val waiting: Int = 0)
+/**
+ * [waiting] is how many changes wait to be sent: shown only when signed in, and only when some do.
+ * [unfinished] says a sign-in this app closed was ended: shown to a guest until the next sign-in.
+ */
+data class AccountState(val email: String?, val waiting: Int = 0, val unfinished: Boolean = false)
 
 /**
  * The account, the start hour, the morning docket, the theme, the grain and scanlines, and motion.
@@ -65,7 +68,7 @@ class SettingsViewModel @Inject constructor(
 ) : ViewModel() {
     private val account: Flow<AccountState?> =
         if (accounts.available) {
-            combine(accounts.signedInAs, accounts.waitingChanges) { email, waiting -> AccountState(email, waiting) }
+            combine(accounts.signedInAs, accounts.waitingChanges, accounts.signInUnfinished, ::AccountState)
         } else {
             flowOf(null)
         }

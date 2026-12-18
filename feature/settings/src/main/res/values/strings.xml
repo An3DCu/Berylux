@@ -16,6 +16,7 @@
     <string name="settings_account_welcome_back">Signed in. Welcome back, detective.</string>
     <string name="settings_account_sign_out">Sign out</string>
     <string name="settings_account_delete">Delete account</string>
+    <string name="settings_account_unfinished">Signing in didn\'t finish. Your file stays here. Sign in again.</string>
     <string name="settings_account_signed_out">Signed out. Your file stays on this phone.</string>
     <string name="settings_account_deleted">The account is gone. Your file stays on this phone.</string>
     <string name="settings_account_signed_out_by_headquarters">Headquarters signed this phone out. Your file stays here.</string>
@@ -23,6 +24,15 @@
     <string name="settings_sign_out_title">Sign out of headquarters?</string>
     <string name="settings_sign_out_text">Everything on this phone stays. You play on as a guest.</string>
     <string name="settings_sign_out_dismiss">Not yet</string>
+    <plurals name="settings_not_sent_title">
+        <item quantity="one">%1$d change not sent</item>
+        <item quantity="other">%1$d changes not sent</item>
+    </plurals>
+    <plurals name="settings_not_sent_text">
+        <item quantity="one">Headquarters couldn\'t be reached. Sign out anyway? It\'ll wait on this phone.</item>
+        <item quantity="other">Headquarters couldn\'t be reached. Sign out anyway? They\'ll wait on this phone.</item>
+    </plurals>
+    <string name="settings_sign_out_anyway">Sign out anyway</string>
 
     <string name="settings_delete_title">Delete the account?</string>
     <string name="settings_delete_text">Headquarters deletes the account and everything in it. This phone keeps its own copy and plays on as a guest.</string>

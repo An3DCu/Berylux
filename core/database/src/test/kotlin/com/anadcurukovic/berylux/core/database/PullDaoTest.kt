@@ -124,8 +124,8 @@ class PullDaoTest {
     fun `a pulled profile is taken only when it's newer, with the board switch kept`() = runTest {
         db.syncDao().remember(ACCOUNT)
 
-        val older = apply(PulledChange.Profile("Old name", 1, 4, null, null, true, earlier.minusSeconds(60)))
-        val newer = apply(PulledChange.Profile("Spade", 9, 4, null, null, true, later))
+        val older = apply(PulledChange.Profile("Old name", 1, 42, 4, null, null, true, earlier.minusSeconds(60)))
+        val newer = apply(PulledChange.Profile("Spade", 9, 42, 4, null, null, true, later))
 
         assertThat(older).isNull()
         assertThat(newer!!.name).isEqualTo("Spade")
@@ -134,6 +134,27 @@ class PullDaoTest {
         assertThat(profile.sigilSeed).isEqualTo(9)
         assertThat(db.syncDao().accountRow(ACCOUNT)!!.onLeaderboard).isTrue()
         assertThat(db.syncDao().waiting()).isEmpty()
+    }
+
+    @Test
+    fun `a newer pulled profile brings its pick seed`() = runTest {
+        apply(PulledChange.Profile("Spade", 9, 77, 4, null, null, false, later))
+
+        assertThat(db.profileDao().observeFirst().first()!!.pickSeed).isEqualTo(77)
+    }
+
+    @Test
+    fun `the file start is kept from the first page that brings it, and not moved by a later one`() = runTest {
+        val first = Instant.parse("2026-12-18T21:18:57.499713Z")
+        db.pullDao().applyPage(ACCOUNT, PullPage(emptyList(), 1, false, null, fileStartedAt = first), emptyMap(), later)
+        db.pullDao().applyPage(
+            ACCOUNT,
+            PullPage(emptyList(), 2, false, null, fileStartedAt = first.plusSeconds(1)),
+            emptyMap(),
+            later,
+        )
+
+        assertThat(db.syncDao().accountRow(ACCOUNT)!!.fileStartedAt).isEqualTo("2026-12-18T21:18:57.499713Z")
     }
 
     private companion object {
