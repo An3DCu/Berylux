@@ -36,8 +36,10 @@ interface PullDao {
     @Query("UPDATE sync_accounts SET file_started_at = :start WHERE account = :account AND file_started_at IS NULL")
     suspend fun keepFileStart(account: String, start: String)
 
+    /** The server's last profile. Its board switch is taken unless the phone's own profile still waits to go. */
     @Query(
-        "UPDATE sync_accounts SET server_profile_at = :at, on_leaderboard = :onBoard " +
+        "UPDATE sync_accounts SET server_profile_at = :at, on_leaderboard = CASE WHEN EXISTS " +
+            "(SELECT 1 FROM outbox WHERE kind = 'PROFILE' AND parked = 0) THEN on_leaderboard ELSE :onBoard END " +
             "WHERE account = :account AND (server_profile_at IS NULL OR server_profile_at <= :at)",
     )
     suspend fun rememberServerProfile(account: String, at: Instant, onBoard: Boolean)

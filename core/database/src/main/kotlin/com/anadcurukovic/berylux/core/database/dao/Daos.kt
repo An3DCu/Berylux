@@ -73,6 +73,15 @@ interface ProfileDao {
     suspend fun touchMarked(at: Instant) {
         if (touch(at) > 0) markChanged(ChangeKind.PROFILE, OutboxEntity.PROFILE)
     }
+
+    @Query("UPDATE sync_accounts SET on_leaderboard = :on WHERE account = :account")
+    suspend fun setOnBoard(account: String, on: Boolean): Int
+
+    /** The board switch lives beside the account and goes up with the profile. The profile is touched and marked. */
+    @Transaction
+    suspend fun setOnBoardMarked(account: String, on: Boolean, at: Instant) {
+        if (setOnBoard(account, on) > 0) touchMarked(at)
+    }
 }
 
 @Dao

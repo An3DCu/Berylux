@@ -49,6 +49,10 @@ interface SyncDao {
     @Query("SELECT * FROM sync_accounts WHERE account = :account")
     suspend fun accountRow(account: String): SyncAccountEntity?
 
+    /** Whether [account] is on the board, as the phone has it: the server's last word, or a switch not yet sent. */
+    @Query("SELECT on_leaderboard FROM sync_accounts WHERE account = :account")
+    fun observeOnBoard(account: String): Flow<Boolean?>
+
     /** A challenge by its local id, deleted or not. */
     @Query("SELECT * FROM challenges WHERE id = :id")
     suspend fun challenge(id: Long): ChallengeEntity?

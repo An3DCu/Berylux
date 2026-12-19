@@ -45,6 +45,7 @@ import com.anadcurukovic.berylux.core.designsystem.BeryluxTheme
 import com.anadcurukovic.berylux.core.designsystem.BeryluxType
 import com.anadcurukovic.berylux.core.designsystem.component.CardActions
 import com.anadcurukovic.berylux.core.designsystem.component.CaseCard
+import com.anadcurukovic.berylux.core.designsystem.component.FolderTabs
 import com.anadcurukovic.berylux.core.designsystem.component.StampButton
 import com.anadcurukovic.berylux.core.designsystem.component.StampOutlineButton
 import com.anadcurukovic.berylux.core.designsystem.hud
@@ -141,11 +142,11 @@ fun CredentialsContent(
     ) {
         ScreenHeading(stringResource(R.string.credentials_heading), onBack = onBack)
         FolderTabs(
-            selected = state.tab,
-            labels = mapOf(
+            tabs = listOf(
                 CredentialsTab.SIGN_IN to stringResource(R.string.credentials_sign_in),
                 CredentialsTab.REGISTER to stringResource(R.string.credentials_register),
             ),
+            selected = state.tab,
             onSelect = actions.onTab,
             enabled = !state.busy,
             modifier = Modifier.padding(top = 8.dp),

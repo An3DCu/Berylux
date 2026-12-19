@@ -11,6 +11,7 @@ dependencies {
     implementation(projects.core.network)
     implementation(libs.kotlinx.coroutines.android)
 
+    testImplementation(projects.core.testing)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.room.runtime)

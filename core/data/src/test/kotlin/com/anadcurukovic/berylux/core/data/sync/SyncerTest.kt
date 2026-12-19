@@ -165,6 +165,35 @@ class SyncerTest {
     }
 
     @Test
+    fun `a board switch goes up with the profile in the next sync, and nothing else waits after`() = runTest {
+        signedInWithACase()
+        syncer().sync()
+
+        db.profileDao().setOnBoardMarked(FakeSyncServer.ACCOUNT, true, now.plusSeconds(60))
+        syncer().sync()
+
+        assertThat(kinds(server.pushed.last())).containsExactly("profile")
+        assertThat(firstProfile(server.pushed.last()).getBoolean("onLeaderboard")).isTrue()
+        assertThat(firstProfile(server.pushed.last()).getString("updatedAt")).isEqualTo("2026-12-18T12:01:00Z")
+        assertThat(waiting()).isEmpty()
+    }
+
+    @Test
+    fun `a board switch flipped during the pull isn't undone by the page, and goes up in the same sync`() = runTest {
+        signedInWithACase()
+        server.pullAnswers += {
+            runBlocking { db.profileDao().setOnBoardMarked(FakeSyncServer.ACCOUNT, true, now.plusSeconds(60)) }
+            page(4, more = false, lux = null, PulledChange.Profile("Marlowe", 42, 42, 4, null, null, false, now))
+        }
+
+        syncer().sync()
+
+        assertThat(db.syncDao().accountRow(FakeSyncServer.ACCOUNT)!!.onLeaderboard).isTrue()
+        assertThat(firstProfile(server.pushed.last()).getBoolean("onLeaderboard")).isTrue()
+        assertThat(waiting()).isEmpty()
+    }
+
+    @Test
     fun `what waits goes up, the sent rows go, and the pull runs after`() = runTest {
         signedInWithACase()
 

@@ -2,6 +2,8 @@ package com.anadcurukovic.berylux.core.database
 
 import com.anadcurukovic.berylux.core.database.entity.CaseEntity
 import com.anadcurukovic.berylux.core.database.entity.ChallengeEntity
+import com.anadcurukovic.berylux.core.database.entity.ChangeKind
+import com.anadcurukovic.berylux.core.database.entity.OutboxEntity
 import com.anadcurukovic.berylux.core.database.entity.ProfileEntity
 import com.anadcurukovic.berylux.core.model.CaseStatus
 import com.anadcurukovic.berylux.core.model.Difficulty
@@ -135,6 +137,25 @@ class PullDaoTest {
         assertThat(db.syncDao().accountRow(ACCOUNT)!!.onLeaderboard).isTrue()
         assertThat(db.syncDao().waiting()).isEmpty()
     }
+
+    @Test
+    fun `a board switch waiting to go isn't undone by a pull, and the server's is taken once nothing waits`() =
+        runTest {
+            db.syncDao().remember(ACCOUNT)
+
+            db.profileDao().setOnBoardMarked(ACCOUNT, true, later)
+
+            // The switch is the profile's change: its time moves to the flip, and it waits to go up.
+            assertThat(db.profileDao().observeFirst().first()!!.updatedAt).isEqualTo(later)
+            assertThat(db.syncDao().waiting().map { it.kind }).containsExactly(ChangeKind.PROFILE)
+            apply(PulledChange.Profile("Guest", 0, 42, 4, null, null, false, earlier))
+            assertThat(db.syncDao().accountRow(ACCOUNT)!!.onLeaderboard).isTrue()
+            assertThat(db.syncDao().accountRow(ACCOUNT)!!.serverProfileAt).isEqualTo(earlier)
+
+            db.syncDao().forget(ChangeKind.PROFILE, OutboxEntity.PROFILE)
+            apply(PulledChange.Profile("Guest", 0, 42, 4, null, null, false, earlier))
+            assertThat(db.syncDao().accountRow(ACCOUNT)!!.onLeaderboard).isFalse()
+        }
 
     @Test
     fun `a newer pulled profile brings its pick seed`() = runTest {
