@@ -1,4 +1,4 @@
-package com.anadcurukovic.berylux.feature.account
+package com.anadcurukovic.berylux.core.designsystem.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -25,39 +25,40 @@ import com.anadcurukovic.berylux.core.designsystem.Berylux
 import com.anadcurukovic.berylux.core.designsystem.BeryluxType
 
 /**
- * Two file-folder tabs at the left of the sheet. The open one is cut from the sheet's own paper
- * and joins it. The other sits behind it in the shaded paper.
+ * File-folder tabs at the left of a sheet. The open one is cut from the sheet and joins it. The
+ * others sit behind it, a shade back. On paper they're paper; on the desk, the desk's raised tone.
  */
 @Composable
-internal fun FolderTabs(
-    selected: CredentialsTab,
-    labels: Map<CredentialsTab, String>,
-    onSelect: (CredentialsTab) -> Unit,
-    enabled: Boolean,
+fun <T> FolderTabs(
+    tabs: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onDesk: Boolean = false,
 ) {
     val colors = Berylux.colors
+    val sheet = if (onDesk) colors.raised else colors.paper
+    val behind = if (onDesk) colors.line else colors.paperShade
+    val text = if (onDesk) colors.onBackground else colors.ink
+    val faded = if (onDesk) colors.onBackgroundFaded else colors.inkFaded
     Row(
         modifier = modifier.selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
-        CredentialsTab.entries.forEach { tab ->
+        tabs.forEach { (tab, label) ->
             val open = tab == selected
             Box(
                 modifier = Modifier
                     .heightIn(min = TAB_HEIGHT)
                     .clip(FolderTabShape)
-                    .background(if (open) colors.paper else colors.paperShade)
+                    .background(if (open) sheet else behind)
                     .selectable(selected = open, enabled = enabled, role = Role.Tab) { onSelect(tab) }
                     .padding(horizontal = 22.dp, vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = labels.getValue(tab),
-                    style = BeryluxType.Button,
-                    color = if (open) colors.ink else colors.inkFaded,
-                )
+                Text(text = label, style = BeryluxType.Button, color = if (open) text else faded)
             }
         }
     }

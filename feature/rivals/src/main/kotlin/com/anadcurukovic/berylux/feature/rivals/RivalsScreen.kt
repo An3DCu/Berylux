@@ -30,6 +30,7 @@ import com.anadcurukovic.berylux.core.designsystem.Berylux
 import com.anadcurukovic.berylux.core.designsystem.BeryluxTheme
 import com.anadcurukovic.berylux.core.designsystem.BeryluxType
 import com.anadcurukovic.berylux.core.designsystem.CaseCardShape
+import com.anadcurukovic.berylux.core.designsystem.component.FolderTabs
 import com.anadcurukovic.berylux.core.designsystem.hud
 import com.anadcurukovic.berylux.core.domain.BoardRow
 import com.anadcurukovic.berylux.core.domain.RivalBoard
@@ -39,7 +40,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-/** The rivals board, stateful. */
+/** The rivals boards, stateful. */
 @Composable
 fun RivalsScreen(
     modifier: Modifier = Modifier,
@@ -47,16 +48,26 @@ fun RivalsScreen(
     viewModel: RivalsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    Scaffold(modifier = modifier) { padding -> RivalsContent(state, onBack = onBack, contentPadding = padding) }
+    Scaffold(modifier = modifier) { padding ->
+        RivalsContent(
+            state,
+            onBack = onBack,
+            contentPadding = padding,
+            onTab = viewModel::onTab,
+            onBoardSwitch = viewModel::onBoardSwitch,
+        )
+    }
 }
 
-/** The rivals board, stateless. */
+/** The rivals boards, stateless. A guest sees the bots alone; a signed-in player gets the two tabs. */
 @Composable
 fun RivalsContent(
     state: RivalsUiState,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(),
+    onTab: (RivalsTab) -> Unit = {},
+    onBoardSwitch: (Boolean) -> Unit = {},
 ) {
     when (state) {
         RivalsUiState.Loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -75,26 +86,69 @@ fun RivalsContent(
             ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item { Header(state.board, onBack) }
-            itemsIndexed(state.board.rows, key = { _, row -> row.rival?.name ?: "you" }) { index, row ->
-                BoardRowCard(place = index + 1, row = row)
+            item(key = "head") { Head(state, onBack, onTab, onBoardSwitch) }
+            val detectives = state.detectives
+            if (state.tab == RivalsTab.DETECTIVES && detectives != null) {
+                detectiveRows(detectives.board)
+            } else {
+                itemsIndexed(state.board.rows, key = { _, row -> row.rival?.name ?: "you" }) { index, row ->
+                    BoardRowCard(place = index + 1, row = row)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun Header(board: RivalBoard, onBack: (() -> Unit)?) {
+private fun Head(
+    state: RivalsUiState.Content,
+    onBack: (() -> Unit)?,
+    onTab: (RivalsTab) -> Unit,
+    onBoardSwitch: (Boolean) -> Unit,
+) {
+    val detectives = state.detectives
+    Column(Modifier.padding(bottom = 8.dp)) {
+        ScreenHeading(stringResource(R.string.rivals_title), onBack = onBack)
+        if (detectives == null) {
+            BotsHead(state.board, Modifier.padding(top = 4.dp))
+            return@Column
+        }
+        FolderTabs(
+            tabs = listOf(
+                RivalsTab.BOTS to stringResource(R.string.rivals_tab_bots),
+                RivalsTab.DETECTIVES to stringResource(R.string.rivals_tab_detectives),
+            ),
+            selected = state.tab,
+            onSelect = onTab,
+            onDesk = true,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        // The open tab's sheet: it joins the tab above it.
+        Column(Modifier.fillMaxWidth().background(Berylux.colors.raised, CaseCardShape).padding(16.dp)) {
+            when (state.tab) {
+                RivalsTab.BOTS -> BotsHead(state.board)
+                RivalsTab.DETECTIVES -> DetectivesHead(detectives, onBoardSwitch)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BotsHead(board: RivalBoard, modifier: Modifier = Modifier) {
     val formatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
     val size = board.rows.size
     val colors = Berylux.colors
-    Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        ScreenHeading(stringResource(R.string.rivals_title), onBack = onBack)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             stringResource(R.string.rivals_week, formatter.format(board.weekStart)),
             style = BeryluxType.Text,
+            color = colors.onBackground,
         )
-        Text(stringResource(R.string.rivals_place, board.place, size), style = BeryluxType.Subheading)
+        Text(
+            stringResource(R.string.rivals_place, board.place, size),
+            style = BeryluxType.Subheading,
+            color = colors.onBackground,
+        )
         Text(
             text = board.lastWeekPlace?.let { stringResource(R.string.rivals_last_week, it, size) }
                 ?: stringResource(R.string.rivals_first_week),
@@ -141,8 +195,8 @@ private fun BoardRowCard(place: Int, row: BoardRow) {
     }
 }
 
-/** Text at 150% and up stacks a rival's Lux under its habit. */
-private const val STACK_FROM_FONT_SCALE = 1.5f
+/** Text at 150% and up stacks a row's Lux under its name. */
+internal const val STACK_FROM_FONT_SCALE = 1.5f
 
 private fun Rival.habit(): Int = when (this) {
     Rival.LEDGER -> R.string.rivals_habit_ledger

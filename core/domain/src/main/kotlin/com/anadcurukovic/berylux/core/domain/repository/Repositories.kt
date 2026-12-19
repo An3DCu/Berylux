@@ -1,6 +1,7 @@
 package com.anadcurukovic.berylux.core.domain.repository
 
 import com.anadcurukovic.berylux.core.model.AccountResult
+import com.anadcurukovic.berylux.core.model.BoardAnswer
 import com.anadcurukovic.berylux.core.model.CaseFile
 import com.anadcurukovic.berylux.core.model.Category
 import com.anadcurukovic.berylux.core.model.Challenge
@@ -179,4 +180,25 @@ interface TimeSource {
     fun now(): Instant
 
     fun zone(): ZoneId
+}
+
+/** The online board for a signed-in player. Guests and builds without a server have only the bots. */
+interface BoardRepository {
+    /**
+     * Whether the signed-in player is on the board, or null when there's no board to show: a guest,
+     * a sign-in not yet settled, or a build without a server.
+     */
+    val onBoard: Flow<Boolean?>
+
+    /** This week's board, from the server. */
+    suspend fun board(): BoardAnswer
+
+    /** Saves the switch and sends it at once. One that can't go waits for the next sync. */
+    suspend fun setOnBoard(on: Boolean)
+
+    /**
+     * Sends what waits on this phone, if anything does, before the board is opened: a switch
+     * turned off while a send couldn't go leaves the board then, not at the next booked retry.
+     */
+    suspend fun sendWaiting()
 }

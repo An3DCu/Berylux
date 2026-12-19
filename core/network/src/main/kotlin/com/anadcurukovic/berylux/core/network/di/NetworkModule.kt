@@ -5,9 +5,11 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
+import com.anadcurukovic.berylux.core.network.BoardServer
 import com.anadcurukovic.berylux.core.network.BuildConfig
 import com.anadcurukovic.berylux.core.network.Connection
 import com.anadcurukovic.berylux.core.network.KeystoreTokenCipher
+import com.anadcurukovic.berylux.core.network.NetworkBoardServer
 import com.anadcurukovic.berylux.core.network.NetworkSyncServer
 import com.anadcurukovic.berylux.core.network.SyncServer
 import com.anadcurukovic.berylux.core.network.TokenCipher
@@ -29,6 +31,9 @@ import javax.inject.Singleton
 internal abstract class SyncServerModule {
     @Binds
     abstract fun syncServer(server: NetworkSyncServer): SyncServer
+
+    @Binds
+    abstract fun boardServer(server: NetworkBoardServer): BoardServer
 }
 
 @Module

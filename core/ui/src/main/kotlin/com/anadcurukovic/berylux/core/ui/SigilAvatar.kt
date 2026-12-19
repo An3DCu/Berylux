@@ -28,12 +28,13 @@ fun SigilAvatar(
     modifier: Modifier = Modifier,
     size: Dp = 48.dp,
     color: Color = MaterialTheme.colorScheme.primary,
+    background: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
     val sigil = remember(seed) { Sigil.from(seed) }
     Box(
         modifier = modifier
             .size(size)
-            .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+            .background(background, CircleShape)
             .padding(size * MARGIN),
     ) {
         Canvas(modifier = Modifier.size(size * (1 - 2 * MARGIN))) {

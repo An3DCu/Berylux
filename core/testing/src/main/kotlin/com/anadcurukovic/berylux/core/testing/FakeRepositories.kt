@@ -2,12 +2,14 @@ package com.anadcurukovic.berylux.core.testing
 
 import com.anadcurukovic.berylux.core.domain.repository.AccountRepository
 import com.anadcurukovic.berylux.core.domain.repository.AchievementRepository
+import com.anadcurukovic.berylux.core.domain.repository.BoardRepository
 import com.anadcurukovic.berylux.core.domain.repository.CaseRepository
 import com.anadcurukovic.berylux.core.domain.repository.ChallengeRepository
 import com.anadcurukovic.berylux.core.domain.repository.ProfileRepository
 import com.anadcurukovic.berylux.core.domain.repository.SettingsRepository
 import com.anadcurukovic.berylux.core.domain.repository.TimeSource
 import com.anadcurukovic.berylux.core.model.AccountResult
+import com.anadcurukovic.berylux.core.model.BoardAnswer
 import com.anadcurukovic.berylux.core.model.Case
 import com.anadcurukovic.berylux.core.model.CaseFile
 import com.anadcurukovic.berylux.core.model.CaseStatus
@@ -342,4 +344,39 @@ class FakeTimeSource(
     override fun now(): Instant = instant
 
     override fun zone(): ZoneId = zoneId
+}
+
+/** The online board. [onBoardFlow] null is a guest; [answers] are taken in turn, the last one kept. */
+class FakeBoardRepository(onBoard: Boolean? = null) : BoardRepository {
+    val onBoardFlow = MutableStateFlow(onBoard)
+    override val onBoard: Flow<Boolean?> = onBoardFlow
+
+    val answers = ArrayDeque<BoardAnswer>()
+    var hold: CompletableDeferred<Unit>? = null
+
+    /** How many times the board was asked for. */
+    var looks = 0
+
+    /** Every switch saved, in order. */
+    val switched = mutableListOf<Boolean>()
+
+    override suspend fun board(): BoardAnswer {
+        looks++
+        events += "look"
+        hold?.await()
+        return if (answers.size > 1) answers.removeFirst() else answers.firstOrNull() ?: BoardAnswer.ServerTrouble
+    }
+
+    override suspend fun setOnBoard(on: Boolean) {
+        switched += on
+        onBoardFlow.value = on
+        events += "switch"
+    }
+
+    /** What the board asked for, in order: "send", "look" or "switch". */
+    val events = mutableListOf<String>()
+
+    override suspend fun sendWaiting() {
+        events += "send"
+    }
 }

@@ -15,5 +15,10 @@
     <string name="rivals_habit_snooze">Slacker: skips about half the days</string>
     <string name="rivals_habit_nightjar">Night owl: does it all in the evening</string>
     <string name="rivals_habit_grindstone">Grinder: a lot, almost every day</string>
+    <string name="rivals_tab_bots">Bots</string>
+    <string name="rivals_tab_detectives">Detectives</string>
+    <string name="rivals_on_board">On the board</string>
+    <string name="rivals_on_board_line">Other detectives see your name, sigil and this week\'s Lux.</string>
+    <string name="rivals_board_empty">No detectives on the board this week.</string>
     <string name="rivals_error">The board wouldn\'t open. Restart the app to try again.</string>
 </resources>

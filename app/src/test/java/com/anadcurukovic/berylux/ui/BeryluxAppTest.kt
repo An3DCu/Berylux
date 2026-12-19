@@ -46,7 +46,7 @@ import javax.inject.Inject
 import kotlin.math.abs
 
 /**
- * The real app on Robolectric: Hilt, Room, DataStore and every screen, as a player would use it.
+ * The whole app on Robolectric: Hilt, Room, DataStore and every screen, as a player would use it.
  * Each test starts with a fresh install, at 9 PM on the clock from TestTimeModule.
  */
 @OptIn(ExperimentalTestApi::class)
