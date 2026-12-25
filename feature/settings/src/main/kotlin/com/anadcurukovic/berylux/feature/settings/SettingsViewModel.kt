@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anadcurukovic.berylux.core.domain.ChangeDayStartHourUseCase
 import com.anadcurukovic.berylux.core.domain.repository.AccountRepository
+import com.anadcurukovic.berylux.core.domain.repository.GoogleAccountRepository
 import com.anadcurukovic.berylux.core.domain.repository.SettingsRepository
 import com.anadcurukovic.berylux.core.domain.repository.TimeSource
 import com.anadcurukovic.berylux.core.model.MotionMode
@@ -53,7 +54,12 @@ sealed interface SettingsUiState {
  * [waiting] is how many changes wait to be sent: shown only when signed in, and only when some do.
  * [unfinished] says a sign-in this app closed was ended: shown to a guest until the next sign-in.
  */
-data class AccountState(val email: String?, val waiting: Int = 0, val unfinished: Boolean = false)
+data class AccountState(
+    val email: String?,
+    val waiting: Int = 0,
+    val unfinished: Boolean = false,
+    val google: Boolean = false,
+)
 
 /**
  * The account, the start hour, the morning docket, the theme, the grain and scanlines, and motion.
@@ -65,10 +71,17 @@ class SettingsViewModel @Inject constructor(
     private val changeDayStartHour: ChangeDayStartHourUseCase,
     private val time: TimeSource,
     accounts: AccountRepository,
+    google: GoogleAccountRepository,
 ) : ViewModel() {
     private val account: Flow<AccountState?> =
         if (accounts.available) {
-            combine(accounts.signedInAs, accounts.waitingChanges, accounts.signInUnfinished, ::AccountState)
+            combine(
+                accounts.signedInAs,
+                accounts.waitingChanges,
+                accounts.signInUnfinished,
+                google.signedIn,
+                ::AccountState,
+            )
         } else {
             flowOf(null)
         }

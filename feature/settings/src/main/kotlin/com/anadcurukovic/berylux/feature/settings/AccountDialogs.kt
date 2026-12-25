@@ -32,12 +32,14 @@ import androidx.compose.ui.unit.dp
 import com.anadcurukovic.berylux.core.designsystem.BeryluxType
 import com.anadcurukovic.berylux.core.designsystem.component.StampButton
 import com.anadcurukovic.berylux.core.designsystem.hud
+import com.anadcurukovic.berylux.core.google.googleFailedLine
+import com.anadcurukovic.berylux.core.google.googleOtherLine
 import com.anadcurukovic.berylux.core.ui.PasswordEye
 import com.anadcurukovic.berylux.core.ui.noConnectionLine
 import com.anadcurukovic.berylux.core.ui.serverTroubleLine
 import com.anadcurukovic.berylux.core.ui.tooManyTriesLine
 
-/** The open account dialog, if any: sign out, or delete with the password. */
+/** The open account dialog, if any: sign out, or delete with the password. A [google] account has none. */
 @Composable
 internal fun AccountDialogs(
     state: AccountActionsState,
@@ -47,6 +49,7 @@ internal fun AccountDialogs(
     onConfirmDelete: () -> Unit,
     onDismiss: () -> Unit,
     onConfirmSignOutAnyway: () -> Unit = {},
+    google: Boolean = false,
 ) {
     when (state.dialog) {
         AccountDialog.SIGN_OUT -> AlertDialog(
@@ -91,7 +94,9 @@ internal fun AccountDialogs(
             onDismissRequest = onDismiss,
             title = { Text(stringResource(R.string.settings_delete_title), style = BeryluxType.Title) },
             shape = DialogShape,
-            text = { DeleteText(state, password, onPasswordChange, onConfirmDelete) },
+            text = {
+                if (google) DeleteGoogleText(state) else DeleteText(state, password, onPasswordChange, onConfirmDelete)
+            },
             // The red button: a filled stamp, the only one in the dialog.
             confirmButton = {
                 StampButton(
@@ -146,10 +151,28 @@ private fun DeleteText(
     }
 }
 
+/** Google's line stands where the password field would. */
+@Composable
+private fun DeleteGoogleText(state: AccountActionsState) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.settings_delete_text))
+        Text(stringResource(R.string.settings_delete_google))
+        state.error?.let { error ->
+            Text(
+                text = deleteLine(error),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+    }
+}
+
 @Composable
 private fun deleteLine(error: DeleteError): String = when (error) {
     DeleteError.PasswordMissing -> stringResource(R.string.settings_delete_password_missing)
     DeleteError.WrongPassword -> stringResource(R.string.settings_delete_wrong)
+    DeleteError.GoogleFailed -> googleFailedLine()
+    DeleteError.GoogleOther -> googleOtherLine()
     is DeleteError.TooManyTries -> tooManyTriesLine(error.waitSeconds)
     DeleteError.NoConnection -> noConnectionLine()
     DeleteError.ServerTrouble -> serverTroubleLine()

@@ -5,9 +5,11 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
+import com.anadcurukovic.berylux.core.network.AccountsDataSource
 import com.anadcurukovic.berylux.core.network.BoardServer
 import com.anadcurukovic.berylux.core.network.BuildConfig
 import com.anadcurukovic.berylux.core.network.Connection
+import com.anadcurukovic.berylux.core.network.GoogleAccounts
 import com.anadcurukovic.berylux.core.network.KeystoreTokenCipher
 import com.anadcurukovic.berylux.core.network.NetworkBoardServer
 import com.anadcurukovic.berylux.core.network.NetworkSyncServer
@@ -34,6 +36,9 @@ internal abstract class SyncServerModule {
 
     @Binds
     abstract fun boardServer(server: NetworkBoardServer): BoardServer
+
+    @Binds
+    abstract fun googleAccounts(accounts: AccountsDataSource): GoogleAccounts
 }
 
 @Module
@@ -55,5 +60,6 @@ internal object NetworkModule {
 
     @Provides
     @Singleton
-    fun connection(tokens: TokenStore): Connection = Connection.to(BuildConfig.API_URL, tokens)
+    fun connection(tokens: TokenStore): Connection =
+        Connection.to(BuildConfig.API_URL, tokens, BuildConfig.GOOGLE_CLIENT_ID)
 }

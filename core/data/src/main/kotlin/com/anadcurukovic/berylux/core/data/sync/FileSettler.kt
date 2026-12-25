@@ -5,6 +5,7 @@ import com.anadcurukovic.berylux.core.datastore.SettingsDataSource
 import com.anadcurukovic.berylux.core.domain.FileRules
 import com.anadcurukovic.berylux.core.domain.FileStep
 import com.anadcurukovic.berylux.core.domain.repository.TimeSource
+import com.anadcurukovic.berylux.core.model.AccountProof
 import com.anadcurukovic.berylux.core.model.AccountResult
 import com.anadcurukovic.berylux.core.model.PhoneProfile
 import com.anadcurukovic.berylux.core.model.PullAnswer
@@ -20,7 +21,7 @@ internal interface SignInSession {
     /** The account the tokens are for, the sign-in settled or not. */
     suspend fun accountId(): String?
 
-    suspend fun reset(password: String, phone: PhoneProfile): Reset
+    suspend fun reset(proof: AccountProof, phone: PhoneProfile): Reset
 
     /** The file question is settled: sync can run. */
     suspend fun decided()
@@ -63,11 +64,15 @@ internal class FileSettler @Inject constructor(
         data class Failed(val result: AccountResult) : Checked
     }
 
-    /** The account's side, kept while "Two files, one detective" is open. */
+    /** The account's side, kept while "Two files, one detective" is open, or Google is asked again. */
     private var asked: Check? = null
 
-    /** Right after a sign-in went through. [password] and [phone] are for a reset, if one is needed. */
-    suspend fun settle(password: String, phone: PhoneProfile): AccountResult {
+    /**
+     * Right after a sign-in went through. [proof] and [phone] are for a reset, if one is needed.
+     * [proof] is null after a Google sign-in, which spent its token. A reset then needs another
+     * one: the answer is [AccountResult.AskGoogle], and [keepPhones] takes it from there.
+     */
+    suspend fun settle(proof: AccountProof?, phone: PhoneProfile): AccountResult {
         val check = when (val checked = check()) {
             is Checked.Ok -> checked.check
             is Checked.Failed -> return giveUp(checked.result)
@@ -82,17 +87,22 @@ internal class FileSettler @Inject constructor(
         return when (step) {
             FileStep.CARRY_ON -> AccountResult.Done.also { session.decided() }
             FileStep.TAKE_ACCOUNTS -> takeAccounts(check)
-            FileStep.SEND_PHONES -> sendPhones(check.account, password, phone).let {
-                if (it == AccountResult.Done) it else giveUp(it)
-            }
+            FileStep.SEND_PHONES -> startOver(check, proof, phone)
             FileStep.ASK -> AccountResult.TwoFiles.also { asked = check }
         }
     }
 
+    /** An empty account takes this phone's file, without a question. A failure ends the sign-in. */
+    private suspend fun startOver(check: Check, proof: AccountProof?, phone: PhoneProfile): AccountResult {
+        if (proof == null) return AccountResult.AskGoogle.also { asked = check }
+        val sent = sendPhones(check.account, proof, phone)
+        return if (sent == AccountResult.Done) sent else giveUp(sent)
+    }
+
     /** "Keep this phone's". A failure leaves the question open, with the phone as it was. */
-    suspend fun keepPhones(password: String, phone: PhoneProfile): AccountResult {
+    suspend fun keepPhones(proof: AccountProof, phone: PhoneProfile): AccountResult {
         val account = asked?.account ?: session.accountId() ?: return AccountResult.SignedOut
-        return sendPhones(account, password, phone).also { if (it == AccountResult.Done) asked = null }
+        return sendPhones(account, proof, phone).also { if (it == AccountResult.Done) asked = null }
     }
 
     /** "Keep the account's". A failure leaves the question open, with the phone as it was. */
@@ -115,7 +125,7 @@ internal class FileSettler @Inject constructor(
      * replaced first, and everything waits to be sent again.
      */
     suspend fun afterRegister(result: AccountResult) {
-        if (result != AccountResult.Done) return
+        if (result != AccountResult.Done && result != AccountResult.NewAccount) return
         val account = session.accountId() ?: return
         if (files.phoneHasFile() && files.idsOwned()) {
             files.sendAsNew(account, cursor = 0, fileStart = null, profileAt = null)
@@ -125,8 +135,8 @@ internal class FileSettler @Inject constructor(
         session.decided()
     }
 
-    private suspend fun sendPhones(account: String, password: String, phone: PhoneProfile): AccountResult =
-        when (val reset = session.reset(password, phone)) {
+    private suspend fun sendPhones(account: String, proof: AccountProof, phone: PhoneProfile): AccountResult =
+        when (val reset = session.reset(proof, phone)) {
             is Reset.Done -> {
                 files.sendAsNew(
                     account = reset.account ?: account,
@@ -171,10 +181,10 @@ internal class FileSettler @Inject constructor(
         session.signOut()
         return result
     }
+}
 
-    private fun instantOrNull(text: String): Instant? = try {
-        Instant.parse(text)
-    } catch (_: DateTimeParseException) {
-        null
-    }
+private fun instantOrNull(text: String): Instant? = try {
+    Instant.parse(text)
+} catch (_: DateTimeParseException) {
+    null
 }

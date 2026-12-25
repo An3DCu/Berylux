@@ -1,5 +1,8 @@
 package com.anadcurukovic.berylux.feature.settings
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -66,6 +69,32 @@ class AccountScreenshotTest {
 
         compose.onRoot().captureRoboImage("src/test/screenshots/card_unfinished_200.png", roborazziOptions = options)
         compose.onNode(hasText("Signing in didn't finish. Your file stays here. Sign in again.")).assertExists()
+    }
+
+    @Test
+    fun deletingAGoogleAccount() {
+        compose.setContent {
+            BeryluxTheme(daylight = false) {
+                AccountDialogs(
+                    state = AccountActionsState(dialog = AccountDialog.DELETE, error = DeleteError.GoogleOther),
+                    password = "",
+                    onPasswordChange = {},
+                    onConfirmSignOut = {},
+                    onConfirmDelete = {},
+                    onDismiss = {},
+                    google = true,
+                )
+            }
+        }
+
+        val shot = "src/test/screenshots/delete_google_200.png"
+        compose.onNode(isDialog()).captureRoboImage(shot, roborazziOptions = options)
+        compose.onNode(hasText("Google asks you to confirm it's you.")).assertExists()
+        compose.onNode(hasText("PASSWORD")).assertDoesNotExist()
+        compose.onNode(
+            hasText("That's another Google account. Pick the one you signed in with.") and
+                SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite),
+        ).assertExists()
     }
 
     private companion object {

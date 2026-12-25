@@ -36,6 +36,8 @@
 
     <string name="settings_delete_title">Delete the account?</string>
     <string name="settings_delete_text">Headquarters deletes the account and everything in it. This phone keeps its own copy and plays on as a guest.</string>
+    <!-- For a Google account, in place of the password field. -->
+    <string name="settings_delete_google">Google asks you to confirm it\'s you.</string>
     <string name="settings_delete_password">Password</string>
     <string name="settings_delete_dismiss">Keep it</string>
     <string name="settings_delete_password_missing">Write a password.</string>

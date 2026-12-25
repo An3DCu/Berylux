@@ -1,9 +1,11 @@
 package com.anadcurukovic.berylux.core.domain
 
 import com.anadcurukovic.berylux.core.domain.repository.AccountRepository
+import com.anadcurukovic.berylux.core.domain.repository.GoogleAccountRepository
 import com.anadcurukovic.berylux.core.domain.repository.ProfileRepository
 import com.anadcurukovic.berylux.core.domain.repository.SettingsRepository
 import com.anadcurukovic.berylux.core.domain.repository.TimeSource
+import com.anadcurukovic.berylux.core.model.AccountProof
 import com.anadcurukovic.berylux.core.model.AccountResult
 import com.anadcurukovic.berylux.core.model.FieldProblem
 import com.anadcurukovic.berylux.core.model.NewAccount
@@ -116,13 +118,18 @@ class SignInUseCase @Inject constructor(
     private val profiles: ProfileRepository,
     private val settings: SettingsRepository,
     private val time: TimeSource,
+    private val google: GoogleAccountRepository,
 ) {
     suspend operator fun invoke(email: String, password: String): AccountResult =
         accounts.signIn(AccountRules.cleanEmail(email), password, phoneProfile(profiles, settings, time))
 
-    /** "Keep this phone's": the account starts over with this phone's file, after the password just typed. */
-    suspend fun keepThisPhones(password: String): AccountResult =
-        accounts.keepPhoneFile(password, phoneProfile(profiles, settings, time))
+    /** With a token from Google's account sheet. The first time, the account is made from this phone's profile. */
+    suspend fun withGoogle(idToken: String, email: String): AccountResult =
+        google.signIn(idToken, AccountRules.cleanEmail(email), phoneProfile(profiles, settings, time))
+
+    /** The account starts over with this phone's file, after the password just typed or Google again. */
+    suspend fun keepThisPhones(proof: AccountProof): AccountResult =
+        accounts.keepPhoneFile(proof, phoneProfile(profiles, settings, time))
 }
 
 /** The profile's name, both seeds, the time zone and the hour the day starts now. */

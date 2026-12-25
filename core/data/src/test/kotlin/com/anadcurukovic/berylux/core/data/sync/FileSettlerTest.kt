@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.anadcurukovic.berylux.core.data.NetworkGoogleAccountRepository
 import com.anadcurukovic.berylux.core.data.OfflineCaseRepository
 import com.anadcurukovic.berylux.core.data.OfflineProfileRepository
 import com.anadcurukovic.berylux.core.database.BeryluxDatabase
@@ -11,13 +12,16 @@ import com.anadcurukovic.berylux.core.database.seed.SeedCallback
 import com.anadcurukovic.berylux.core.database.seed.SeedData
 import com.anadcurukovic.berylux.core.datastore.SettingsDataSource
 import com.anadcurukovic.berylux.core.domain.repository.TimeSource
+import com.anadcurukovic.berylux.core.model.AccountProof
 import com.anadcurukovic.berylux.core.model.AccountResult
 import com.anadcurukovic.berylux.core.model.PhoneProfile
 import com.anadcurukovic.berylux.core.model.PullAnswer
 import com.anadcurukovic.berylux.core.model.PullPage
 import com.anadcurukovic.berylux.core.model.PulledChange
+import com.anadcurukovic.berylux.core.network.GoogleAccounts
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Rule
@@ -56,6 +60,7 @@ class FileSettlerTest {
     private val profiles = OfflineProfileRepository(db.profileDao(), time, db.syncDao(), server)
     private val cases = OfflineCaseRepository(db.caseDao(), time)
 
+    private val password = AccountProof.Password("password")
     private val phone = PhoneProfile("Marlowe", 7, 42, "Europe/Sarajevo", 4)
     private val start = Instant.parse("2026-12-18T21:18:57.499713Z")
     private val startedOver = Instant.parse("2026-12-18T21:18:58.419877Z")
@@ -101,7 +106,7 @@ class FileSettlerTest {
         val before = phoneFile()
         account(start, hasFile = true)
 
-        assertThat(settler.settle("password", phone)).isEqualTo(AccountResult.Done)
+        assertThat(settler.settle(password, phone)).isEqualTo(AccountResult.Done)
 
         assertThat(phoneFile()).isEqualTo(before)
         assertThat(session.decided).isEqualTo(1)
@@ -116,7 +121,7 @@ class FileSettlerTest {
         val before = phoneFile()
         account(startedOver, hasFile = true)
 
-        assertThat(settler.settle("password", phone)).isEqualTo(AccountResult.TwoFiles)
+        assertThat(settler.settle(password, phone)).isEqualTo(AccountResult.TwoFiles)
 
         assertThat(phoneFile()).isEqualTo(before)
         assertThat(session.decided).isEqualTo(0)
@@ -128,7 +133,7 @@ class FileSettlerTest {
     fun `keeping the account's empties the phone, and the first sync pulls before it sends anything`() = runTest {
         guestWithACase()
         account(start, hasFile = true)
-        assertThat(settler.settle("password", phone)).isEqualTo(AccountResult.TwoFiles)
+        assertThat(settler.settle(password, phone)).isEqualTo(AccountResult.TwoFiles)
 
         assertThat(settler.keepAccounts()).isEqualTo(AccountResult.Done)
         assertThat(session.decided).isEqualTo(1)
@@ -153,7 +158,7 @@ class FileSettlerTest {
         profiles.createGuest("Marlowe", pickSeed = 42)
         account(start, hasFile = true)
 
-        assertThat(settler.settle("password", phone)).isEqualTo(AccountResult.Done)
+        assertThat(settler.settle(password, phone)).isEqualTo(AccountResult.Done)
 
         assertThat(db.syncDao().owner()).isEqualTo(FakeSyncServer.ACCOUNT)
         assertThat(db.syncDao().accountRow(FakeSyncServer.ACCOUNT)!!.fileStartedAt).isEqualTo(start.toString())
@@ -167,7 +172,7 @@ class FileSettlerTest {
         account(start, hasFile = false)
         session.resetAnswer = session.done(cursor = 9)
 
-        assertThat(settler.settle("password", phone)).isEqualTo(AccountResult.Done)
+        assertThat(settler.settle(password, phone)).isEqualTo(AccountResult.Done)
 
         assertThat(session.resets).containsExactly("password" to phone)
         assertThat(session.kept).isEqualTo(1)
@@ -186,14 +191,75 @@ class FileSettlerTest {
         session.resetAnswer = Reset.Failed(AccountResult.NoConnection)
 
         // Without a question: the sign-in ends.
-        assertThat(settler.settle("password", phone)).isEqualTo(AccountResult.NoConnection)
+        assertThat(settler.settle(password, phone)).isEqualTo(AccountResult.NoConnection)
         assertThat(session.signOuts).isEqualTo(1)
         assertThat(phoneFile()).isEqualTo(before)
 
         // From the question: it stays open.
-        assertThat(settler.keepPhones("password", phone)).isEqualTo(AccountResult.NoConnection)
+        assertThat(settler.keepPhones(password, phone)).isEqualTo(AccountResult.NoConnection)
         assertThat(session.signOuts).isEqualTo(1)
         assertThat(phoneFile()).isEqualTo(before)
+        assertThat(db.syncDao().owner()).isNull()
+    }
+
+    @Test
+    fun `a Google sign-in to an empty account asks Google again, and starts over with the second token`() = runTest {
+        guestWithACase()
+        val before = phoneFile()
+        account(start, hasFile = false)
+
+        assertThat(settler.settle(proof = null, phone)).isEqualTo(AccountResult.AskGoogle)
+        assertThat(phoneFile()).isEqualTo(before)
+        assertThat(session.resets).isEmpty()
+        assertThat(listOf(session.decided, session.signOuts)).containsExactly(0, 0)
+
+        session.resetAnswer = session.done(cursor = 9)
+        assertThat(settler.keepPhones(AccountProof.GoogleToken("second"), phone)).isEqualTo(AccountResult.Done)
+        assertThat(session.resets).containsExactly("google:second" to phone)
+        assertThat(session.kept).isEqualTo(1)
+        assertThat(phoneFile().first.intersect(before.first.toSet())).isEmpty()
+    }
+
+    /** Google sign-in on the API, which answers [answer]. */
+    private fun google(answer: AccountResult) = NetworkGoogleAccountRepository(
+        source = object : GoogleAccounts {
+            override val googleClientId = "web-client"
+            override val withGoogle = flowOf(true)
+            override suspend fun signInWithGoogle(idToken: String, email: String, profile: PhoneProfile) = answer
+        },
+        files = settler,
+    )
+
+    @Test
+    fun `an account Google just made takes this phone's file, with no check and no question`() = runTest {
+        guestWithACase()
+        val before = phoneFile()
+
+        val result = google(AccountResult.NewAccount).signIn("first", "player@example.com", phone)
+
+        assertThat(result).isEqualTo(AccountResult.NewAccount)
+        assertThat(db.syncDao().owner()).isEqualTo(FakeSyncServer.ACCOUNT)
+        assertThat(session.decided).isEqualTo(1)
+        assertThat(phoneFile()).isEqualTo(before)
+        assertThat(server.pulledAfter).isEmpty()
+    }
+
+    @Test
+    fun `a Google account that was there settles its file as by email, and a refused one settles nothing`() = runTest {
+        guestWithACase()
+        account(start, hasFile = true)
+        assertThat(google(AccountResult.Done).signIn("first", "player@example.com", phone))
+            .isEqualTo(AccountResult.TwoFiles)
+        account(start, hasFile = false)
+        assertThat(google(AccountResult.Done).signIn("first", "player@example.com", phone))
+            .isEqualTo(AccountResult.AskGoogle)
+        assertThat(server.pulledAfter).hasSize(2)
+
+        assertThat(google(AccountResult.EmailHasPassword).signIn("first", "player@example.com", phone))
+            .isEqualTo(AccountResult.EmailHasPassword)
+
+        assertThat(server.pulledAfter).hasSize(2)
+        assertThat(session.decided).isEqualTo(0)
         assertThat(db.syncDao().owner()).isNull()
     }
 
@@ -201,7 +267,7 @@ class FileSettlerTest {
     fun `a check that can't reach the server ends the sign-in, and Back on the question does too`() = runTest {
         guestWithACase()
         server.pullAnswers += { PullAnswer.NoConnection }
-        assertThat(settler.settle("password", phone)).isEqualTo(AccountResult.NoConnection)
+        assertThat(settler.settle(password, phone)).isEqualTo(AccountResult.NoConnection)
         assertThat(session.signOuts).isEqualTo(1)
 
         settler.cancel()
@@ -241,8 +307,12 @@ class FileSettlerTest {
 
         override suspend fun accountId() = account
 
-        override suspend fun reset(password: String, phone: PhoneProfile): Reset {
-            resets += password to phone
+        override suspend fun reset(proof: AccountProof, phone: PhoneProfile): Reset {
+            val text = when (proof) {
+                is AccountProof.Password -> proof.text
+                is AccountProof.GoogleToken -> "google:${proof.idToken}"
+            }
+            resets += text to phone
             return resetAnswer
         }
 

@@ -6,6 +6,7 @@ import com.anadcurukovic.berylux.core.model.PhoneProfile
 import com.anadcurukovic.berylux.core.model.ThemeMode
 import com.anadcurukovic.berylux.core.model.UserSettings
 import com.anadcurukovic.berylux.core.testing.FakeAccountRepository
+import com.anadcurukovic.berylux.core.testing.FakeGoogleAccountRepository
 import com.anadcurukovic.berylux.core.testing.FakeSettingsRepository
 import com.anadcurukovic.berylux.core.testing.FakeTimeSource
 import com.anadcurukovic.berylux.core.testing.MainDispatcherRule
@@ -28,9 +29,15 @@ class SettingsViewModelTest {
     private val accounts = FakeAccountRepository(available = false)
 
     // Built lazily: the main dispatcher rule has to be in place first.
-    private val viewModel by lazy {
-        SettingsViewModel(settings, ChangeDayStartHourUseCase(settings, time), time, accounts)
-    }
+    private val viewModel by lazy { viewModel(accounts) }
+
+    private fun viewModel(accounts: FakeAccountRepository, google: Boolean = false) = SettingsViewModel(
+        settings = settings,
+        changeDayStartHour = ChangeDayStartHourUseCase(settings, time),
+        time = time,
+        accounts = accounts,
+        google = FakeGoogleAccountRepository(accounts, signedIn = google),
+    )
 
     private fun TestScope.keepCollecting() {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
@@ -120,7 +127,7 @@ class SettingsViewModelTest {
     @Test
     fun `the Account card shows a guest, then the email the phone signed in with`() = runTest {
         val accounts = FakeAccountRepository(available = true)
-        val viewModel = SettingsViewModel(settings, ChangeDayStartHourUseCase(settings, time), time, accounts)
+        val viewModel = viewModel(accounts)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         val account = { (viewModel.uiState.value as SettingsUiState.Content).account }
         assertThat(account()).isEqualTo(AccountState(email = null))
@@ -133,7 +140,7 @@ class SettingsViewModelTest {
     @Test
     fun `the Account card counts the changes waiting to be sent`() = runTest {
         val accounts = FakeAccountRepository(available = true)
-        val viewModel = SettingsViewModel(settings, ChangeDayStartHourUseCase(settings, time), time, accounts)
+        val viewModel = viewModel(accounts)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         val account = { (viewModel.uiState.value as SettingsUiState.Content).account }
         accounts.signIn("player@example.com", "correct horse battery", PHONE)
@@ -144,9 +151,19 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `the card knows a Google account, whose delete has no password`() = runTest {
+        val accounts = FakeAccountRepository(available = true, signedInAs = "player@example.com")
+        val viewModel = viewModel(accounts, google = true)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+
+        assertThat((viewModel.uiState.value as SettingsUiState.Content).account)
+            .isEqualTo(AccountState(email = "player@example.com", google = true))
+    }
+
+    @Test
     fun `the Account card says when a sign-in the app closed was ended`() = runTest {
         val accounts = FakeAccountRepository(available = true)
-        val viewModel = SettingsViewModel(settings, ChangeDayStartHourUseCase(settings, time), time, accounts)
+        val viewModel = viewModel(accounts)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
         accounts.unfinished.value = true

@@ -47,6 +47,7 @@ import com.anadcurukovic.berylux.core.designsystem.component.CaseCard
 import com.anadcurukovic.berylux.core.designsystem.component.StampButton
 import com.anadcurukovic.berylux.core.designsystem.component.StampOutlineButton
 import com.anadcurukovic.berylux.core.designsystem.hud
+import com.anadcurukovic.berylux.core.google.GoogleSheet
 import com.anadcurukovic.berylux.core.model.MotionMode
 import com.anadcurukovic.berylux.core.model.SignedInBy
 import com.anadcurukovic.berylux.core.model.ThemeMode
@@ -121,14 +122,17 @@ fun SettingsScreen(
             contentPadding = padding,
         )
     }
+    val google = (state as? SettingsUiState.Content)?.account?.google == true
+    GoogleSheet(accountState.askGoogle.takeIf { it }, account.googleClientId, account::onGoogleAnswer)
     AccountDialogs(
         state = accountState,
         password = account.password,
         onPasswordChange = account::onPasswordChange,
         onConfirmSignOut = account::onConfirmSignOut,
-        onConfirmDelete = account::onConfirmDelete,
+        onConfirmDelete = { account.onConfirmDelete(google) },
         onDismiss = account::onDismiss,
         onConfirmSignOutAnyway = account::onConfirmSignOutAnyway,
+        google = google,
     )
 }
 

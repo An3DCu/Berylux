@@ -9,6 +9,7 @@ roborazzi {
 }
 
 dependencies {
+    implementation(projects.core.google)
     // The notification permission prompt, and Android's notification switch for the app.
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)

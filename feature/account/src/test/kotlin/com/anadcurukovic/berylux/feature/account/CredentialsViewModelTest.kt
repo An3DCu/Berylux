@@ -10,6 +10,7 @@ import com.anadcurukovic.berylux.core.model.FieldProblem
 import com.anadcurukovic.berylux.core.model.Profile
 import com.anadcurukovic.berylux.core.model.SignedInBy
 import com.anadcurukovic.berylux.core.testing.FakeAccountRepository
+import com.anadcurukovic.berylux.core.testing.FakeGoogleAccountRepository
 import com.anadcurukovic.berylux.core.testing.FakeProfileRepository
 import com.anadcurukovic.berylux.core.testing.FakeSettingsRepository
 import com.anadcurukovic.berylux.core.testing.FakeTimeSource
@@ -34,12 +35,15 @@ class CredentialsViewModelTest {
         Profile(id = 1, name = "Marlowe", lux = 0, pickSeed = 11, createdAt = Instant.EPOCH),
     )
     private val register = RegisterUseCase(accounts, profiles, FakeSettingsRepository(), FakeTimeSource())
-    private val signIn = SignInUseCase(accounts, profiles, FakeSettingsRepository(), FakeTimeSource())
+
+    // Email alone, as in a build without Google. GoogleStepsTest has the other.
+    private val google = FakeGoogleAccountRepository(accounts, clientId = null)
+    private val signIn = SignInUseCase(accounts, profiles, FakeSettingsRepository(), FakeTimeSource(), google)
     private val savedState = SavedStateHandle()
     private val done = mutableListOf<SignedInBy>()
 
     private fun viewModel(openOnRegister: Boolean = false) =
-        CredentialsViewModel(openOnRegister, accounts, register, signIn, savedState)
+        CredentialsViewModel(openOnRegister, accounts, google, register, signIn, savedState)
 
     private fun TestScope.watch(viewModel: CredentialsViewModel) {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
@@ -55,7 +59,7 @@ class CredentialsViewModelTest {
     @Test
     fun `it opens on the tab the card asked for`() {
         assertThat(viewModel(openOnRegister = false).uiState.value.tab).isEqualTo(CredentialsTab.SIGN_IN)
-        assertThat(CredentialsViewModel(true, accounts, register, signIn, SavedStateHandle()).uiState.value.tab)
+        assertThat(CredentialsViewModel(true, accounts, google, register, signIn, SavedStateHandle()).uiState.value.tab)
             .isEqualTo(CredentialsTab.REGISTER)
     }
 

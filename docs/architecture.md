@@ -31,6 +31,7 @@ core/
   database/        Room tables, DAOs, the seed and the exported schema
   datastore/       settings
   network/         the API client, its tokens sealed with the Android Keystore
+  google/          Google's account sheet and its button
   navigation/      route keys, back stacks, the navigator, the links into the app
   designsystem/    colors, type, shapes, and the drawn gems, sign, stamp and grain
   ui/              shared screen pieces
@@ -50,6 +51,7 @@ Each ViewModel shows one `UiState`, with a loading and an error state, and sends
 - **The links in.** The docket, the widgets and the launcher's shortcuts open the app with an action from `AppLinks`. Close on a widget opens Cases with the app's own "Close it?".
 - **Sync.** A WorkManager job runs it a few seconds after each change, when the app opens and every 6 hours, each time once there's a connection. It runs only for the account the phone's ids belong to. What waits in the outbox goes up first, in batches of at most 100 changes and 64 KiB. A batch is kept with its key until the server answers it. Sent again, it can't count twice. Then the account's changes come down from where the last pull stopped, by the server's rules, without going back into the outbox. While changes wait, Lux shows the server's last count.
 - **Signing in to an account with a file.** Signing in leaves the phone undecided. Nothing syncs until the file question is settled. A pull with no changes says when the account's file started and whether it holds anything. A plain table in `core:domain` (`FileRules`) decides from that and the phone's own side. The phone carries on when its ids are the account's and the file start is the one it kept. Otherwise an empty phone takes the account's file. An empty account starts over with the phone's, through a reset. When both have a file, "Two files, one detective" asks. The server is asked first. The phone's own step then runs in one transaction. The question is settled last. A sign-in the app closed before that is ended at the next start.
+- **Continue with Google.** The screen shows Google's account sheet, since the sheet needs an activity. The ViewModel only sees what it came to. The API takes each of Google's tokens once. Starting an account over, or deleting it, asks Google again in place of the password. The phone remembers which kind of account it's signed in to, sealed beside the email. Without a client ID there's no button.
 - **The online board.** Rivals gains a Detectives tab for the account the phone's ids belong to, in a build with a server. The board is read from the server each time the tab opens, and nothing of it is stored. The switch to go on the board lives in `sync_accounts` beside the account. Flipping it marks the profile, which carries it up in the next sync. A pull doesn't undo a switch still waiting to go.
 
 ## Data model

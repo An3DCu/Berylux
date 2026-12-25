@@ -5,6 +5,7 @@ import com.anadcurukovic.berylux.core.data.sync.SyncOwner
 import com.anadcurukovic.berylux.core.data.sync.Syncer
 import com.anadcurukovic.berylux.core.database.dao.SyncDao
 import com.anadcurukovic.berylux.core.domain.repository.AccountRepository
+import com.anadcurukovic.berylux.core.model.AccountProof
 import com.anadcurukovic.berylux.core.model.AccountResult
 import com.anadcurukovic.berylux.core.model.NewAccount
 import com.anadcurukovic.berylux.core.model.PhoneProfile
@@ -48,11 +49,11 @@ internal class NetworkAccountRepository @Inject constructor(
 
     override suspend fun signIn(email: String, password: String, phone: PhoneProfile): AccountResult {
         val signedIn = source.logIn(email, password)
-        return if (signedIn == AccountResult.Done) files.settle(password, phone) else signedIn
+        return if (signedIn == AccountResult.Done) files.settle(AccountProof.Password(password), phone) else signedIn
     }
 
-    override suspend fun keepPhoneFile(password: String, phone: PhoneProfile): AccountResult =
-        files.keepPhones(password, phone)
+    override suspend fun keepPhoneFile(proof: AccountProof, phone: PhoneProfile): AccountResult =
+        files.keepPhones(proof, phone)
 
     override suspend fun keepAccountFile(): AccountResult = files.keepAccounts()
 
@@ -73,5 +74,5 @@ internal class NetworkAccountRepository @Inject constructor(
 
     override suspend fun signOut(): AccountResult = source.logOut()
 
-    override suspend fun deleteAccount(password: String): AccountResult = source.deleteAccount(password)
+    override suspend fun deleteAccount(proof: AccountProof): AccountResult = source.deleteAccount(proof)
 }

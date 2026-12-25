@@ -10,7 +10,9 @@ import com.anadcurukovic.berylux.core.domain.AccountRules
 import com.anadcurukovic.berylux.core.domain.RegisterUseCase
 import com.anadcurukovic.berylux.core.domain.SignInUseCase
 import com.anadcurukovic.berylux.core.domain.repository.AccountRepository
+import com.anadcurukovic.berylux.core.domain.repository.GoogleAccountRepository
 import com.anadcurukovic.berylux.core.model.AccountField
+import com.anadcurukovic.berylux.core.model.AccountProof
 import com.anadcurukovic.berylux.core.model.AccountResult
 import com.anadcurukovic.berylux.core.model.FieldProblem
 import com.anadcurukovic.berylux.core.model.SignedInBy
@@ -36,6 +38,15 @@ sealed interface FormError {
     data object WrongCredentials : FormError
 
     data object EmailUnavailable : FormError
+
+    /** Google's email has a password account. */
+    data object EmailHasPassword : FormError
+
+    /** Google couldn't answer, or the API turned its token away. */
+    data object GoogleFailed : FormError
+
+    /** Another Google account was picked to confirm this one. */
+    data object GoogleOther : FormError
 
     data class TooManyTries(val waitSeconds: Long) : FormError
 
@@ -64,6 +75,8 @@ enum class TwoFilesAnswer { KEEP_PHONE, KEEP_ACCOUNT, BACK }
  * A problem the API named stays until that field changes.
  * @property confirmMismatch Register only: the confirm field doesn't match the password.
  * @property twoFiles Sign in only: the phone and the account each have a file, and one is kept.
+ * @property offersGoogle whether this build has "Continue with Google".
+ * @property askGoogle Google's account sheet is open, and what for.
  */
 data class CredentialsUiState(
     val tab: CredentialsTab,
@@ -73,18 +86,22 @@ data class CredentialsUiState(
     val error: FormError? = null,
     val busy: Boolean = false,
     val twoFiles: TwoFilesState? = null,
+    val offersGoogle: Boolean = false,
+    val askGoogle: GoogleAsk? = null,
 )
 
 /**
  * Sign in and register. The email and the tab survive process death. The passwords never leave
  * this ViewModel and are in no saved state. They go with the process. The form comes back quiet
  * and shows its problems again from the next try. The password stays held while "Two files, one
- * detective" is open: keeping this phone's file asks the server again with it.
+ * detective" is open: keeping this phone's file asks the server again with it. A Google account has
+ * none, and Google is asked again instead ([google]).
  */
 @HiltViewModel(assistedFactory = CredentialsViewModel.Factory::class)
 class CredentialsViewModel @AssistedInject constructor(
     @Assisted openOnRegister: Boolean,
     private val accounts: AccountRepository,
+    googleAccounts: GoogleAccountRepository,
     private val register: RegisterUseCase,
     private val signIn: SignInUseCase,
     private val savedState: SavedStateHandle,
@@ -98,6 +115,7 @@ class CredentialsViewModel @AssistedInject constructor(
         Form(
             tab = savedState[TAB] ?: if (openOnRegister) CredentialsTab.REGISTER else CredentialsTab.SIGN_IN,
             email = savedState[EMAIL] ?: "",
+            offersGoogle = googleAccounts.clientId != null,
         ),
     )
     private val events = Channel<SignedInBy>(Channel.BUFFERED)
@@ -109,6 +127,10 @@ class CredentialsViewModel @AssistedInject constructor(
         private set
     var confirm: String by mutableStateOf("")
         private set
+
+    /** "Continue with Google", on the same form. */
+    val google = GoogleSteps(form, events, viewModelScope, accounts, signIn)
+    val googleClientId: String? = googleAccounts.clientId
 
     /** Signed in: leave the screen, and Settings says how. */
     val doneFlow: Flow<SignedInBy> = events.receiveAsFlow()
@@ -184,40 +206,38 @@ class CredentialsViewModel @AssistedInject constructor(
 
     /**
      * An answer to "Two files, one detective", ignored while one is being sent. Keeping this
-     * phone's starts the account over with this phone's file, after the password just typed.
+     * phone's starts the account over with this phone's file, after the password just typed or
+     * Google again.
      * Keeping the account's replaces this phone's file. Back signs out again, nothing changed.
      */
     fun onTwoFiles(answer: TwoFilesAnswer) {
         if (form.value.twoFiles?.busy != false) return
-        if (answer == TwoFilesAnswer.BACK) {
-            form.update { it.copy(twoFiles = null) }
-            viewModelScope.launch { runCatching { accounts.cancelSignIn() } }
-            return
-        }
-        form.update { it.copy(twoFiles = TwoFilesState(busy = true)) }
-        viewModelScope.launch {
-            val result = runCatching {
-                if (answer == TwoFilesAnswer.KEEP_PHONE) {
-                    signIn.keepThisPhones(form.value.password)
-                } else {
-                    accounts.keepAccountFile()
+        when {
+            answer == TwoFilesAnswer.BACK -> {
+                form.update { it.copy(twoFiles = null, googleEmail = null) }
+                viewModelScope.launch { runCatching { accounts.cancelSignIn() } }
+            }
+            answer == TwoFilesAnswer.KEEP_PHONE && form.value.googleEmail != null -> google.keepPhones()
+            else -> {
+                form.update { it.copy(twoFiles = TwoFilesState(busy = true)) }
+                viewModelScope.launch {
+                    val result = runCatching {
+                        if (answer == TwoFilesAnswer.KEEP_PHONE) {
+                            signIn.keepThisPhones(AccountProof.Password(form.value.password))
+                        } else {
+                            accounts.keepAccountFile()
+                        }
+                    }.getOrDefault(AccountResult.ServerTrouble)
+                    form.update { afterChoice(it, result) }
+                    if (result == AccountResult.Done) events.send(SignedInBy.SIGN_IN)
                 }
-            }.getOrDefault(AccountResult.ServerTrouble)
-            when (result) {
-                AccountResult.Done -> {
-                    form.update { it.copy(twoFiles = null) }
-                    events.send(SignedInBy.SIGN_IN)
-                }
-                // The sign-in ended under it: back to the form, signed out.
-                AccountResult.SignedOut -> form.update { it.copy(twoFiles = null, error = FormError.ServerTrouble) }
-                else -> form.update { it.copy(twoFiles = TwoFilesState(error = dialogError(result))) }
             }
         }
     }
 
     /** Gone with the question still open, as a link from a notice can do: the sign-in is ended. */
     override fun onCleared() {
-        if (form.value.twoFiles != null) accounts.leaveSignIn()
+        if (form.value.twoFiles != null || form.value.googleEmail != null) accounts.leaveSignIn()
     }
 
     private companion object {
@@ -235,10 +255,15 @@ private fun uiStateOf(f: Form) = CredentialsUiState(
     error = f.error,
     busy = f.busy,
     twoFiles = f.twoFiles,
+    offersGoogle = f.offersGoogle,
+    askGoogle = f.askGoogle,
 )
 
-/** What the form holds. The passwords live only here, in no saved state. */
-private data class Form(
+/**
+ * What the form holds. The passwords live only here, in no saved state. [googleEmail] is the
+ * account a Google sign-in is for, while its file question is open.
+ */
+internal data class Form(
     val tab: CredentialsTab,
     val email: String,
     val password: String = "",
@@ -249,6 +274,9 @@ private data class Form(
     val error: FormError? = null,
     val busy: Boolean = false,
     val twoFiles: TwoFilesState? = null,
+    val offersGoogle: Boolean = false,
+    val askGoogle: GoogleAsk? = null,
+    val googleEmail: String? = null,
 )
 
 private fun localProblems(f: Form): Boolean =
@@ -257,7 +285,7 @@ private fun localProblems(f: Form): Boolean =
         (f.tab == CredentialsTab.REGISTER && f.confirm != f.password)
 
 /** What the form shows for an answer that isn't a sign in. */
-private fun answered(f: Form, result: AccountResult): Form = when (result) {
+internal fun answered(f: Form, result: AccountResult): Form = when (result) {
     is AccountResult.Invalid -> f.copy(
         apiEmail = result.problems[AccountField.EMAIL],
         apiPassword = result.problems[AccountField.PASSWORD],
@@ -265,15 +293,26 @@ private fun answered(f: Form, result: AccountResult): Form = when (result) {
     )
     AccountResult.WrongCredentials -> f.copy(error = FormError.WrongCredentials)
     AccountResult.EmailUnavailable -> f.copy(error = FormError.EmailUnavailable)
+    AccountResult.EmailHasPassword -> f.copy(error = FormError.EmailHasPassword)
+    AccountResult.GoogleRefused -> f.copy(error = FormError.GoogleFailed)
     is AccountResult.TooManyTries -> f.copy(error = FormError.TooManyTries(result.waitSeconds))
     AccountResult.NoConnection -> f.copy(error = FormError.NoConnection)
     else -> f.copy(error = FormError.ServerTrouble)
 }
 
-/** The dialog's line for a choice that didn't go. */
-private fun dialogError(result: AccountResult): FormError = when (result) {
+/** The form once a choice was sent: settled, or the dialog again with its line. */
+internal fun afterChoice(f: Form, result: AccountResult): Form = when (result) {
+    AccountResult.Done -> f.copy(twoFiles = null, googleEmail = null)
+    // The sign-in ended under it: back to the form, signed out.
+    AccountResult.SignedOut -> f.copy(twoFiles = null, googleEmail = null, error = FormError.ServerTrouble)
+    else -> f.copy(twoFiles = TwoFilesState(error = dialogError(result)))
+}
+
+/** The line for a choice that didn't go. */
+internal fun dialogError(result: AccountResult): FormError = when (result) {
     is AccountResult.TooManyTries -> FormError.TooManyTries(result.waitSeconds)
     AccountResult.NoConnection -> FormError.NoConnection
+    AccountResult.GoogleRefused -> FormError.GoogleFailed
     else -> FormError.ServerTrouble
 }
 

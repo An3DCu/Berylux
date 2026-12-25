@@ -1,5 +1,6 @@
 package com.anadcurukovic.berylux.core.network
 
+import com.anadcurukovic.berylux.core.model.AccountProof
 import com.anadcurukovic.berylux.core.model.AccountResult
 import com.anadcurukovic.berylux.core.model.PhoneProfile
 import kotlinx.coroutines.flow.Flow
@@ -51,18 +52,18 @@ class SignInFile @Inject internal constructor(
     }
 
     /**
-     * Starts the account's file over with [profile], after [password] again. The new pair isn't
+     * Starts the account's file over with [profile], after [proof] that it's still the player. The new pair isn't
      * kept yet: [ResetDone.keep] keeps it once the phone has made its own file ready.
      */
-    suspend fun reset(password: String, profile: PhoneProfile): ResetOutcome {
+    suspend fun reset(proof: AccountProof, profile: PhoneProfile): ResetOutcome {
         val api = connection.accounts ?: return ResetOutcome.Failed(AccountResult.NoServer)
         return try {
-            val response = api.reset(ResetBody(password, bodyOf(profile)))
+            val response = api.reset(ResetBody(proof.password, proof.googleIdToken, profile.body()))
             val answer = response.body()
             when {
                 response.isSuccessful && answer != null -> ResetOutcome.Done(doneOf(answer))
                 response.isSuccessful -> ResetOutcome.Failed(AccountResult.ServerTrouble)
-                Connection.isUnauthorized(response.code()) -> ResetOutcome.Failed(wrongPasswordOrSignedOut())
+                Connection.isUnauthorized(response.code()) -> ResetOutcome.Failed(tokens.refused(proof))
                 else -> ResetOutcome.Failed(Answers.failure(response))
             }
         } catch (_: IOException) {
@@ -73,18 +74,6 @@ class SignInFile @Inject internal constructor(
             ResetOutcome.Failed(AccountResult.ServerTrouble)
         }
     }
-
-    /** A 401 on the reset: the password was wrong, unless the refresh just signed the phone out. */
-    private suspend fun wrongPasswordOrSignedOut(): AccountResult =
-        if (tokens.current() == null) AccountResult.SignedOut else AccountResult.WrongCredentials
-
-    private fun bodyOf(profile: PhoneProfile) = ProfileBody(
-        name = profile.name,
-        sigilSeed = profile.sigilSeed,
-        pickSeed = profile.pickSeed,
-        timeZone = profile.timeZone,
-        dayStartHour = profile.dayStartHour,
-    )
 
     private fun doneOf(answer: ResetAnswer) = ResetDone(
         account = NetworkSyncServer.subjectOf(answer.accessToken),

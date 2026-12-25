@@ -18,6 +18,9 @@
 
     <string name="credentials_wrong">Those credentials don\'t match the files.</string>
     <string name="credentials_unavailable">That email can\'t go on file. Try another.</string>
+    <string name="credentials_has_password">This email signs in with a password.</string>
+    <!-- Between the form's button and Google's. -->
+    <string name="credentials_or">or</string>
     <!-- Debug builds on Android 17, when its local network prompt was denied. -->
     <string name="credentials_local_network_denied">Android won\'t let Berylux reach headquarters.</string>
     <string name="credentials_open_settings">Open Android settings</string>

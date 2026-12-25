@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- One of the three texts Google's branding rules allow. -->
+    <string name="google_continue">Continue with Google</string>
+    <string name="google_failed">Google sign-in didn\'t work. Try again.</string>
+    <string name="google_other">That\'s another Google account. Pick the one you signed in with.</string>
+</resources>

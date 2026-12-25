@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.platform.LocalContext
@@ -49,6 +50,10 @@ import com.anadcurukovic.berylux.core.designsystem.component.FolderTabs
 import com.anadcurukovic.berylux.core.designsystem.component.StampButton
 import com.anadcurukovic.berylux.core.designsystem.component.StampOutlineButton
 import com.anadcurukovic.berylux.core.designsystem.hud
+import com.anadcurukovic.berylux.core.google.GoogleButton
+import com.anadcurukovic.berylux.core.google.GoogleSheet
+import com.anadcurukovic.berylux.core.google.googleFailedLine
+import com.anadcurukovic.berylux.core.google.googleOtherLine
 import com.anadcurukovic.berylux.core.model.FieldProblem
 import com.anadcurukovic.berylux.core.model.SignedInBy
 import com.anadcurukovic.berylux.core.ui.PasswordEye
@@ -68,6 +73,7 @@ data class CredentialsActions(
     val onConfirmChange: (String) -> Unit = {},
     val onSubmit: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
+    val onGoogle: () -> Unit = {},
 )
 
 /** Sign in and register, stateful. [onDone] leaves once the phone is signed in. */
@@ -84,14 +90,15 @@ fun CredentialsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { viewModel.doneFlow.collect(onDone) }
     val context = LocalContext.current
-    // Android 17's local network question, asked between a good form and the call.
+    // Android 17's local network question, asked between a good form and the call, or before Google's sheet.
+    var askedForGoogle by rememberSaveable { mutableStateOf(false) }
+    val go = { google: Boolean -> if (google) viewModel.google.onContinue() else viewModel.send() }
     val askLocalNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-        if (allowed) viewModel.send() else viewModel.onLocalNetworkDenied()
+        if (allowed) go(askedForGoogle) else viewModel.onLocalNetworkDenied()
     }
-    val submit = {
-        if (viewModel.checkForm()) {
-            if (LocalNetwork.mustAsk(context)) askLocalNetwork.launch(LocalNetwork.PERMISSION) else viewModel.send()
-        }
+    val start = { google: Boolean ->
+        askedForGoogle = google
+        if (LocalNetwork.mustAsk(context)) askLocalNetwork.launch(LocalNetwork.PERMISSION) else go(google)
     }
     Scaffold(modifier = modifier) { padding ->
         CredentialsContent(
@@ -102,13 +109,15 @@ fun CredentialsScreen(
                 onEmailChange = viewModel::onEmailChange,
                 onPasswordChange = viewModel::onPasswordChange,
                 onConfirmChange = viewModel::onConfirmChange,
-                onSubmit = submit,
+                onSubmit = { if (viewModel.checkForm()) start(false) },
                 onOpenSettings = { context.startActivity(LocalNetwork.settings(context)) },
+                onGoogle = { start(true) },
             ),
             onBack = onBack,
             contentPadding = padding,
         )
     }
+    GoogleSheet(state.askGoogle, viewModel.googleClientId, viewModel.google::onAnswer)
     state.twoFiles?.let { twoFiles ->
         TwoFilesDialog(
             state = twoFiles,
@@ -197,6 +206,15 @@ fun CredentialsContent(
                     busy = state.busy,
                 )
             }
+            if (state.offersGoogle) {
+                Text(
+                    text = stringResource(R.string.credentials_or),
+                    style = BeryluxType.Text,
+                    color = Berylux.colors.inkFaded,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
+                GoogleButton(onClick = actions.onGoogle, enabled = !state.busy)
+            }
         }
     }
 }
@@ -274,6 +292,9 @@ private fun ErrorLine(error: FormError) {
     val line = when (error) {
         FormError.WrongCredentials -> stringResource(R.string.credentials_wrong)
         FormError.EmailUnavailable -> stringResource(R.string.credentials_unavailable)
+        FormError.EmailHasPassword -> stringResource(R.string.credentials_has_password)
+        FormError.GoogleFailed -> googleFailedLine()
+        FormError.GoogleOther -> googleOtherLine()
         is FormError.TooManyTries -> tooManyTriesLine(error.waitSeconds)
         FormError.NoConnection -> noConnectionLine()
         FormError.ServerTrouble -> serverTroubleLine()
