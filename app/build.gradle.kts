@@ -74,6 +74,7 @@ dependencies {
 
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.work.testing)
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     // Compose testing brings Espresso 3.5, which crashes on Android 16 and newer.
     androidTestImplementation(libs.androidx.test.espresso.core)
