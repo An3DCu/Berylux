@@ -41,6 +41,14 @@ sealed interface SyncRun {
     data object Stopped : SyncRun
 }
 
+/** What the sync job needs of a sync. */
+interface SyncRuns {
+    suspend fun sync(): SyncRun
+
+    /** Whether a change newer than the last push waits. One the server held back is older. */
+    suspend fun changesLeft(): Boolean
+}
+
 /**
  * One sync: this phone's changes go up, then the account's changes come down. Only for the
  * account the phone's ids belong to. One run at a time.
@@ -58,7 +66,7 @@ class Syncer @Inject internal constructor(
     private val changes: OutgoingChanges,
     private val pages: PageApplier,
     private val time: TimeSource,
-) {
+) : SyncRuns {
     private val lock = Mutex()
 
     /** Each change this phone makes, as its number in the outbox. */
@@ -73,7 +81,7 @@ class Syncer @Inject internal constructor(
      * Pushes, then pulls. A change made during the pull goes in another round, up to
      * [MAX_ROUNDS]: a booking made while a run is going doesn't start another.
      */
-    suspend fun sync(): SyncRun = lock.withLock {
+    override suspend fun sync(): SyncRun = lock.withLock {
         val account = server.account()
         if (account == null || sync.owner() != account) return@withLock SyncRun.Stopped
         var run: SyncRun
@@ -84,6 +92,8 @@ class Syncer @Inject internal constructor(
         } while (run == SyncRun.Done && rounds < MAX_ROUNDS && changedSincePush())
         run
     }
+
+    override suspend fun changesLeft(): Boolean = lock.withLock { changedSincePush() }
 
     private var pushedUpTo: Long? = null
 
@@ -141,15 +151,6 @@ class Syncer @Inject internal constructor(
             PushAnswer.SignedOut -> SyncRun.Stopped
             is PushAnswer.TooMany -> SyncRun.Wait(answer.waitSeconds)
             PushAnswer.NoConnection, PushAnswer.ServerTrouble -> SyncRun.Retry
-        }
-    }
-
-    private fun settlementOf(answers: List<PushedChange>, index: Int): Settlement {
-        val answer = answers.firstOrNull { it.index == index } ?: return Settlement.HELD
-        return when {
-            answer.outcome != PushedChange.Outcome.REFUSED -> Settlement.SENT
-            answer.aheadOfServer -> Settlement.HELD
-            else -> Settlement.PARKED
         }
     }
 
@@ -216,6 +217,16 @@ class Syncer @Inject internal constructor(
         const val MAX_CHANGES = 100
         const val MAX_BYTES = 64 * 1024
         const val MAX_ROUNDS = 3
+    }
+}
+
+/** What becomes of a sent row, by the server's answer to it. */
+private fun settlementOf(answers: List<PushedChange>, index: Int): Settlement {
+    val answer = answers.firstOrNull { it.index == index } ?: return Settlement.HELD
+    return when {
+        answer.outcome != PushedChange.Outcome.REFUSED -> Settlement.SENT
+        answer.aheadOfServer -> Settlement.HELD
+        else -> Settlement.PARKED
     }
 }
 

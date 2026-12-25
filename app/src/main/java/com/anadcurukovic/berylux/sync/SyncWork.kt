@@ -14,6 +14,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.anadcurukovic.berylux.core.data.sync.SyncRun
+import com.anadcurukovic.berylux.core.data.sync.SyncRuns
 import com.anadcurukovic.berylux.core.data.sync.Syncer
 import com.anadcurukovic.berylux.core.domain.repository.AccountRepository
 import dagger.assisted.Assisted
@@ -26,16 +27,23 @@ import kotlinx.coroutines.launch
 import java.time.Duration
 import javax.inject.Inject
 
-/** One sync. A pause the server asks for books the next one after it. */
+/**
+ * One sync. A pause the server asks for books the next one after it. A change made too late for
+ * this one does too. Its own booking was dropped while this one was going.
+ */
 @HiltWorker
 class SyncWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
-    private val syncer: Syncer,
+    private val runs: SyncRuns,
     private val scheduler: SyncScheduler,
 ) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result = when (val run = syncer.sync()) {
-        SyncRun.Done, SyncRun.Stopped -> Result.success()
+    override suspend fun doWork(): Result = when (val run = runs.sync()) {
+        SyncRun.Done -> {
+            if (runs.changesLeft()) scheduler.afterThis(SyncScheduler.AFTER_A_CHANGE)
+            Result.success()
+        }
+        SyncRun.Stopped -> Result.success()
         SyncRun.Retry -> Result.retry()
         is SyncRun.Wait -> {
             scheduler.afterThis(Duration.ofSeconds(run.seconds))
@@ -46,10 +54,10 @@ class SyncWorker @AssistedInject constructor(
 
 /**
  * Hands syncs to WorkManager, each waiting for a connection. One sync is booked at a time. A
- * booking made while one waits or runs is dropped: the run takes every change made before its
- * pull, and goes round again for one made during it. A retry's backoff and a 429's wait stay
- * booked. No expedited work: that needs a foreground service, which the app doesn't use. A build
- * without a server books none.
+ * booking made while one waits or runs is dropped. The run takes every change made before its
+ * pull, and goes round again for one made during it. For one made later, it books the next run. A
+ * retry's backoff and a 429's wait stay booked. No expedited work: that needs a foreground
+ * service, which the app doesn't use. A build without a server books none.
  */
 class SyncScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -70,7 +78,7 @@ class SyncScheduler @Inject constructor(
         if (serverThere) work.enqueueUniqueWork(NAME, ExistingWorkPolicy.KEEP, request(Duration.ZERO))
     }
 
-    /** From the worker itself, after the pause the server asked for. */
+    /** From the worker itself: after the pause the server asked for, or for a change made too late. */
     fun afterThis(wait: Duration) = work.enqueueUniqueWork(NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, request(wait))
 
     /** Every six hours, while the app is closed too. */
@@ -93,7 +101,7 @@ class SyncScheduler @Inject constructor(
         const val NAME = "sync"
         const val PERIODIC = "sync_every_six_hours"
         private const val EVERY_HOURS = 6L
-        private val AFTER_A_CHANGE: Duration = Duration.ofSeconds(5)
+        val AFTER_A_CHANGE: Duration = Duration.ofSeconds(5)
         private val BACKOFF: Duration = Duration.ofSeconds(30)
     }
 }

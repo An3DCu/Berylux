@@ -150,6 +150,41 @@ class SyncerTest {
     }
 
     @Test
+    fun `a change made after a sync's last look is left for another run`() = runTest {
+        signedInWithACase()
+        val syncer = syncer()
+        assertThat(syncer.sync()).isEqualTo(SyncRun.Done)
+        assertThat(syncer.changesLeft()).isFalse()
+
+        profiles.rename(profiles.profile.first()!!.id, "Spade")
+        assertThat(syncer.changesLeft()).isTrue()
+
+        assertThat(syncer.sync()).isEqualTo(SyncRun.Done)
+        assertThat(syncer.changesLeft()).isFalse()
+        assertThat(waiting()).isEmpty()
+    }
+
+    @Test
+    fun `a change made in the third round is left for another run`() = runTest {
+        signedInWithACase()
+        val profileId = profiles.profile.first()!!.id
+        listOf("Spade", "Archer", "Marple").forEach { name ->
+            server.pullAnswers += { after ->
+                runBlocking { profiles.rename(profileId, name) }
+                page(after, more = false, lux = null)
+            }
+        }
+        val syncer = syncer()
+
+        assertThat(syncer.sync()).isEqualTo(SyncRun.Done)
+
+        // The first push has the case, then Spade and Archer go. Marple came during the third pull.
+        assertThat(server.pushed).hasSize(3)
+        assertThat(firstProfile(server.pushed.last()).getString("name")).isEqualTo("Archer")
+        assertThat(syncer.changesLeft()).isTrue()
+    }
+
+    @Test
     fun `the board switch the server last sent goes back with the next profile`() = runTest {
         signedInWithACase()
         val later = now.plusSeconds(3600)
@@ -248,9 +283,12 @@ class SyncerTest {
             )
         }
 
-        assertThat(syncer().sync()).isEqualTo(SyncRun.Done)
+        val first = syncer()
+        assertThat(first.sync()).isEqualTo(SyncRun.Done)
         assertThat(server.pushed).hasSize(1)
         assertThat(waiting().map { it.kind.name to it.parked }).containsExactly("CASE" to false)
+        // Held, not newer. A run booked for it would try again every few seconds until the clocks agree.
+        assertThat(first.changesLeft()).isFalse()
 
         syncer().sync()
 
