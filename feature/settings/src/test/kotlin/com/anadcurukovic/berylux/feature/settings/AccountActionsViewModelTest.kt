@@ -1,8 +1,10 @@
 package com.anadcurukovic.berylux.feature.settings
 
 import androidx.lifecycle.SavedStateHandle
+import com.anadcurukovic.berylux.core.google.GoogleAnswer
 import com.anadcurukovic.berylux.core.model.AccountResult
 import com.anadcurukovic.berylux.core.testing.FakeAccountRepository
+import com.anadcurukovic.berylux.core.testing.FakeGoogleAccountRepository
 import com.anadcurukovic.berylux.core.testing.MainDispatcherRule
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
@@ -19,11 +21,12 @@ class AccountActionsViewModelTest {
     val main = MainDispatcherRule()
 
     private val accounts = FakeAccountRepository(signedInAs = "player@example.com")
+    private val google = FakeGoogleAccountRepository(accounts, signedIn = true)
     private val savedState = SavedStateHandle()
     private val messages = mutableListOf<AccountMessage>()
 
     // Built lazily: the main dispatcher rule has to be in place first.
-    private val viewModel by lazy { AccountActionsViewModel(accounts, savedState) }
+    private val viewModel by lazy { AccountActionsViewModel(accounts, google, savedState) }
 
     private fun TestScope.watch() {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
@@ -156,7 +159,7 @@ class AccountActionsViewModelTest {
         viewModel.onPasswordChange("correct horse battery")
 
         assertThat(savedState.keys().map { savedState.get<Any>(it) }).doesNotContain("correct horse battery")
-        val again = AccountActionsViewModel(accounts, savedState)
+        val again = AccountActionsViewModel(accounts, google, savedState)
         assertThat(again.uiState.value.dialog).isEqualTo(AccountDialog.DELETE)
         assertThat(again.password).isEmpty()
     }
@@ -183,7 +186,7 @@ class AccountActionsViewModelTest {
         viewModel.onSignOut()
         viewModel.onConfirmSignOut()
 
-        val after = AccountActionsViewModel(accounts, savedState)
+        val after = AccountActionsViewModel(accounts, google, savedState)
 
         assertThat(after.uiState.value).isEqualTo(AccountActionsState(dialog = AccountDialog.NOT_SENT, notSent = 1))
         after.onDismiss()
@@ -201,5 +204,42 @@ class AccountActionsViewModelTest {
 
         assertThat(state()).isEqualTo(AccountActionsState(dialog = AccountDialog.NOT_SENT, notSent = 2))
         assertThat(accounts.signedInAs.first()).isEqualTo("player@example.com")
+    }
+
+    @Test
+    fun `a Google account's delete asks Google in place of a password, then deletes with its token`() = runTest {
+        watch()
+        viewModel.onDelete()
+
+        viewModel.onConfirmDelete(google = true)
+
+        assertThat(state()).isEqualTo(AccountActionsState(AccountDialog.DELETE, busy = true, askGoogle = true))
+        assertThat(accounts.deletes).isEmpty()
+        viewModel.onGoogleAnswer(GoogleAnswer.Picked("fresh", "player@example.com"))
+        assertThat(accounts.deletes).containsExactly("google:fresh")
+        assertThat(messages).containsExactly(AccountMessage.DELETED)
+        assertThat(state()).isEqualTo(AccountActionsState())
+    }
+
+    @Test
+    fun `closing Google's sheet deletes nothing, and each failure has its line`() = runTest {
+        watch()
+        viewModel.onDelete()
+        fun answered(answer: GoogleAnswer): AccountActionsState {
+            viewModel.onConfirmDelete(google = true)
+            viewModel.onGoogleAnswer(answer)
+            return state()
+        }
+        assertThat(answered(GoogleAnswer.Closed)).isEqualTo(AccountActionsState(AccountDialog.DELETE))
+        assertThat(answered(GoogleAnswer.Failed).error).isEqualTo(DeleteError.GoogleFailed)
+        assertThat(accounts.deletes).isEmpty()
+
+        accounts.answer = AccountResult.GoogleRefused
+        val another = answered(GoogleAnswer.Picked("a", "Someone.Else@example.com"))
+        assertThat(another.error).isEqualTo(DeleteError.GoogleOther)
+        val sameOne = answered(GoogleAnswer.Picked("b", "Player@example.com"))
+        assertThat(sameOne.error).isEqualTo(DeleteError.GoogleFailed)
+        assertThat(accounts.signedInAs.first()).isEqualTo("player@example.com")
+        assertThat(messages).isEmpty()
     }
 }

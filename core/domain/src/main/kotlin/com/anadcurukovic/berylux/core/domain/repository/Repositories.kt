@@ -1,5 +1,6 @@
 package com.anadcurukovic.berylux.core.domain.repository
 
+import com.anadcurukovic.berylux.core.model.AccountProof
 import com.anadcurukovic.berylux.core.model.AccountResult
 import com.anadcurukovic.berylux.core.model.BoardAnswer
 import com.anadcurukovic.berylux.core.model.CaseFile
@@ -147,8 +148,8 @@ interface AccountRepository {
      */
     suspend fun signIn(email: String, password: String, phone: PhoneProfile): AccountResult
 
-    /** The account starts over with this phone's file, after [password] again. */
-    suspend fun keepPhoneFile(password: String, phone: PhoneProfile): AccountResult
+    /** The account starts over with this phone's file, after [proof] that it's still the player. */
+    suspend fun keepPhoneFile(proof: AccountProof, phone: PhoneProfile): AccountResult
 
     /** The account's file replaces this phone's. */
     suspend fun keepAccountFile(): AccountResult
@@ -172,7 +173,7 @@ interface AccountRepository {
     suspend fun signOut(): AccountResult
 
     /** Deletes the account on the server. The phone keeps everything and plays on as a guest. */
-    suspend fun deleteAccount(password: String): AccountResult
+    suspend fun deleteAccount(proof: AccountProof): AccountResult
 }
 
 /** The clock and the time zone, behind an interface so tests can set the time. */
@@ -180,6 +181,23 @@ interface TimeSource {
     fun now(): Instant
 
     fun zone(): ZoneId
+}
+
+/** Signing in with Google, beside [AccountRepository]'s email and password. */
+interface GoogleAccountRepository {
+    /** The app's Web client ID at Google. Null without one, and then "Continue with Google" isn't offered. */
+    val clientId: String?
+
+    /** Whether the signed-in account is a Google one, which has no password. */
+    val signedIn: Flow<Boolean>
+
+    /**
+     * Signs in with a token from Google's account sheet, and settles the file as
+     * [AccountRepository.signIn] does. [AccountResult.NewAccount] when that made the account, which
+     * then takes this phone's file. [AccountResult.AskGoogle] when [AccountRepository.keepPhoneFile]
+     * needs another token, or [AccountRepository.cancelSignIn] ends it.
+     */
+    suspend fun signIn(idToken: String, email: String, phone: PhoneProfile): AccountResult
 }
 
 /** The online board for a signed-in player. Guests and builds without a server have only the bots. */

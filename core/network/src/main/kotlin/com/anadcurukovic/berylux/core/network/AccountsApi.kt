@@ -13,11 +13,14 @@ internal interface AccountsApi {
     @POST(LOGIN)
     suspend fun login(@Body body: LoginBody): Response<TokenAnswer>
 
+    @POST(GOOGLE)
+    suspend fun google(@Body body: GoogleBody): Response<GoogleTokenAnswer>
+
     @POST("auth/logout")
     suspend fun logout(@Body body: RefreshBody): Response<Unit>
 
     @HTTP(method = "DELETE", path = "account", hasBody = true)
-    suspend fun deleteAccount(@Body body: PasswordBody): Response<Unit>
+    suspend fun deleteAccount(@Body body: ProofBody): Response<Unit>
 
     @POST("account/reset")
     suspend fun reset(@Body body: ResetBody): Response<ResetAnswer>
@@ -25,10 +28,11 @@ internal interface AccountsApi {
     companion object {
         const val REGISTER = "auth/register"
         const val LOGIN = "auth/login"
+        const val GOOGLE = "auth/google"
         const val REFRESH = "auth/refresh"
 
         /** The routes that take no access token. Every other call carries one. */
-        val OPEN = setOf("/$REGISTER", "/$LOGIN", "/$REFRESH")
+        val OPEN = setOf("/$REGISTER", "/$LOGIN", "/$GOOGLE", "/$REFRESH")
     }
 }
 

@@ -14,13 +14,19 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /** The API, if this build has one. Release builds have no address until the API is hosted. */
-internal class Connection(val accounts: AccountsApi?, val sync: SyncApi? = null, val board: BoardApi? = null) {
+internal class Connection(
+    val accounts: AccountsApi?,
+    val sync: SyncApi? = null,
+    val board: BoardApi? = null,
+    /** The app's Web client ID at Google. Null without one, and then there's no Google sign-in. */
+    val googleClientId: String? = null,
+) {
     companion object {
         private const val CONNECT_SECONDS = 10L
         private const val READ_SECONDS = 20L
         private const val UNAUTHORIZED = 401
 
-        fun to(baseUrl: String, tokens: TokenStore): Connection {
+        fun to(baseUrl: String, tokens: TokenStore, googleClientId: String = ""): Connection {
             if (baseUrl.isBlank()) return Connection(null)
             val json = ApiJson.asConverterFactory("application/json".toMediaType())
             // The refresh has a client of its own, with no authenticator: it can't loop on itself.
@@ -39,6 +45,7 @@ internal class Connection(val accounts: AccountsApi?, val sync: SyncApi? = null,
                 retrofit.create(AccountsApi::class.java),
                 retrofit.create(SyncApi::class.java),
                 retrofit.create(BoardApi::class.java),
+                googleClientId.ifBlank { null },
             )
         }
 

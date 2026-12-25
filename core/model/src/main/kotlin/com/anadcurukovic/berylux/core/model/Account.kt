@@ -20,6 +20,16 @@ data class PhoneProfile(
     val dayStartHour: Int,
 )
 
+/**
+ * Proof that it's still the player, for a delete and for starting the account over: the password,
+ * or a Google ID token from picking the account again. The API takes each token once.
+ */
+sealed interface AccountProof {
+    class Password(val text: String) : AccountProof
+
+    class GoogleToken(val idToken: String) : AccountProof
+}
+
 /** How the phone got signed in, for the message Settings shows afterwards. */
 enum class SignedInBy {
     REGISTER,
@@ -51,8 +61,23 @@ sealed interface AccountResult {
 
     data class Invalid(val problems: Map<AccountField, FieldProblem>) : AccountResult
 
-    /** Register only: an account has this email. */
+    /** An account has this email. For Google, another Google account. */
     data object EmailUnavailable : AccountResult
+
+    /** Google only: the account is new, made from this phone's profile. */
+    data object NewAccount : AccountResult
+
+    /** Google only: the email has a password account. The two are never joined. */
+    data object EmailHasPassword : AccountResult
+
+    /** The API turned the Google token away: not good, used before, or another account's. */
+    data object GoogleRefused : AccountResult
+
+    /**
+     * Google only: the account is empty and takes this phone's file, which needs another Google
+     * token. The sign-in stays undecided until one comes or it's cancelled.
+     */
+    data object AskGoogle : AccountResult
 
     /** Log in: the same for a wrong password and an unknown email. Delete: the password is wrong. */
     data object WrongCredentials : AccountResult

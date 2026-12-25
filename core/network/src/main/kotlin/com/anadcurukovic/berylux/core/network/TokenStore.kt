@@ -97,7 +97,8 @@ annotation class TokenFile
 /**
  * The tokens, sealed by [TokenCipher] and kept in their own DataStore file. A token that won't
  * open, after a restore to a new phone or a changed file, signs the phone out instead of failing.
- * The email the phone signed in with is sealed beside them and goes when they go.
+ * The email the phone signed in with is sealed beside them and goes when they go. So is whether the
+ * account is a Google one.
  */
 @Singleton
 internal class TokenStore @Inject constructor(
@@ -118,6 +119,12 @@ internal class TokenStore @Inject constructor(
                 stored[EMAIL]?.let(::openOrNull).orEmpty()
             }
         }
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.IO)
+
+    /** Whether the signed-in account is a Google one, which has no password. */
+    val withGoogle: Flow<Boolean> = dataStore.data
+        .map { it[SIGNS_IN_WITH]?.let(::openOrNull) == GOOGLE }
         .distinctUntilChanged()
         .flowOn(Dispatchers.IO)
 
@@ -176,14 +183,16 @@ internal class TokenStore @Inject constructor(
      * The first pair, from a register or a sign in, with the email it was for. The sign-in stays
      * undecided until the phone settles which file the account keeps.
      */
-    suspend fun signIn(tokens: Tokens, email: String) {
+    suspend fun signIn(tokens: Tokens, email: String, withGoogle: Boolean = false) {
         val access = cipher.encrypt(tokens.access)
         val refresh = cipher.encrypt(tokens.refresh)
         val sealedEmail = cipher.encrypt(email)
+        val sealedWay = cipher.encrypt(if (withGoogle) GOOGLE else PASSWORD)
         dataStore.edit {
             it[ACCESS] = access
             it[REFRESH] = refresh
             it[EMAIL] = sealedEmail
+            it[SIGNS_IN_WITH] = sealedWay
             it[UNDECIDED] = true
             it.remove(UNFINISHED)
         }
@@ -205,6 +214,7 @@ internal class TokenStore @Inject constructor(
             it.remove(ACCESS)
             it.remove(REFRESH)
             it.remove(EMAIL)
+            it.remove(SIGNS_IN_WITH)
             it.remove(UNDECIDED)
         }
     }
@@ -219,6 +229,9 @@ internal class TokenStore @Inject constructor(
         val ACCESS = stringPreferencesKey("access")
         val REFRESH = stringPreferencesKey("refresh")
         val EMAIL = stringPreferencesKey("email")
+        val SIGNS_IN_WITH = stringPreferencesKey("signs_in_with")
+        const val GOOGLE = "google"
+        const val PASSWORD = "password"
         val UNDECIDED = booleanPreferencesKey("undecided")
         val UNFINISHED = booleanPreferencesKey("sign_in_unfinished")
     }

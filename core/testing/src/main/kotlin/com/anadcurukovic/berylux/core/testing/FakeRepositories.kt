@@ -5,9 +5,11 @@ import com.anadcurukovic.berylux.core.domain.repository.AchievementRepository
 import com.anadcurukovic.berylux.core.domain.repository.BoardRepository
 import com.anadcurukovic.berylux.core.domain.repository.CaseRepository
 import com.anadcurukovic.berylux.core.domain.repository.ChallengeRepository
+import com.anadcurukovic.berylux.core.domain.repository.GoogleAccountRepository
 import com.anadcurukovic.berylux.core.domain.repository.ProfileRepository
 import com.anadcurukovic.berylux.core.domain.repository.SettingsRepository
 import com.anadcurukovic.berylux.core.domain.repository.TimeSource
+import com.anadcurukovic.berylux.core.model.AccountProof
 import com.anadcurukovic.berylux.core.model.AccountResult
 import com.anadcurukovic.berylux.core.model.BoardAnswer
 import com.anadcurukovic.berylux.core.model.Case
@@ -279,8 +281,8 @@ class FakeAccountRepository(override val available: Boolean = true, signedInAs: 
         return reply(email)
     }
 
-    override suspend fun keepPhoneFile(password: String, phone: PhoneProfile): AccountResult {
-        kept += "phone:$password"
+    override suspend fun keepPhoneFile(proof: AccountProof, phone: PhoneProfile): AccountResult {
+        kept += "phone:${textOf(proof)}"
         hold?.await()
         return fileAnswer
     }
@@ -317,22 +319,49 @@ class FakeAccountRepository(override val available: Boolean = true, signedInAs: 
         return AccountResult.Done
     }
 
-    /** Every password delete was called with, in order. */
+    /** Every password delete was called with, in order, or "google:" and the token. */
     val deletes = mutableListOf<String>()
 
     /** A done delete, or a refresh token that stopped working, leaves the phone a guest. */
-    override suspend fun deleteAccount(password: String): AccountResult {
-        deletes += password
+    override suspend fun deleteAccount(proof: AccountProof): AccountResult {
+        deletes += textOf(proof)
         hold?.await()
         if (answer == AccountResult.Done || answer == AccountResult.SignedOut) email.value = null
         return answer
     }
 
-    /** Signed in by a done answer, and while "Two files, one detective" is open. */
-    private suspend fun reply(sent: String): AccountResult {
+    /** Signed in by a done answer, and while the file question is open. */
+    internal suspend fun reply(sent: String): AccountResult {
         hold?.await()
-        if (answer == AccountResult.Done || answer == AccountResult.TwoFiles) email.value = sent
+        if (answer in SIGNED_IN) email.value = sent
         return answer
+    }
+
+    private fun textOf(proof: AccountProof): String = when (proof) {
+        is AccountProof.Password -> proof.text
+        is AccountProof.GoogleToken -> "google:${proof.idToken}"
+    }
+
+    private companion object {
+        val SIGNED_IN =
+            setOf(AccountResult.Done, AccountResult.NewAccount, AccountResult.TwoFiles, AccountResult.AskGoogle)
+    }
+}
+
+/** Google sign-in over [accounts], which answers it and holds who is signed in. */
+class FakeGoogleAccountRepository(
+    private val accounts: FakeAccountRepository,
+    override val clientId: String? = "test-client",
+    signedIn: Boolean = false,
+) : GoogleAccountRepository {
+    override val signedIn: Flow<Boolean> = MutableStateFlow(signedIn)
+
+    /** Every token sign in was called with, and the email that came with it, in order. */
+    val signIns = mutableListOf<Pair<String, String>>()
+
+    override suspend fun signIn(idToken: String, email: String, phone: PhoneProfile): AccountResult {
+        signIns += idToken to email
+        return accounts.reply(email)
     }
 }
 

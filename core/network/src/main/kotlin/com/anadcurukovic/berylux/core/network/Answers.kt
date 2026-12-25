@@ -27,6 +27,14 @@ internal object Answers {
         else -> AccountResult.ServerTrouble
     }
 
+    /** A Google sign-in's answer, neither a success nor a 401. Its 409 says who has the email. */
+    fun googleFailure(response: Response<*>): AccountResult = when {
+        response.code() != CONFLICT -> failure(response)
+        response.errorBody()?.string()?.let(::decode)?.problems?.get("email") == "has_password" ->
+            AccountResult.EmailHasPassword
+        else -> AccountResult.EmailUnavailable
+    }
+
     /** The wrong fields of a 400, or null when the body names none. The first word for a field wins. */
     fun problems(body: String?): Map<AccountField, FieldProblem>? =
         body?.let(::decode)?.problems?.takeIf { it.isNotEmpty() }?.entries?.fold(mapOf()) { found, (name, code) ->

@@ -48,7 +48,7 @@ This is a work in progress. Version 0.4 is the whole game, played offline as a g
 | UI | Jetpack Compose, Material 3 under my own design system |
 | Graphics | Compose Canvas, AGSL shaders on Android 13 and newer |
 | Device | WorkManager, Jetpack Glance widgets, launcher shortcuts |
-| Architecture | MVVM, one-way data flow, 21 Gradle modules with convention plugins |
+| Architecture | MVVM, one-way data flow, 22 Gradle modules with convention plugins |
 | Dependency injection | Hilt |
 | Data | Room, DataStore |
 | Navigation | Navigation 3 |
@@ -97,11 +97,20 @@ On macOS these are usually `/Applications/Android Studio.app/Contents/jbr/Conten
 
 ### Configuration
 
-Accounts and sync need [Berylux-API](https://github.com/An3DCu/Berylux-API) running on your computer. Only debug builds use it. One optional line in `local.properties`:
+Accounts and sync need [Berylux-API](https://github.com/An3DCu/Berylux-API) running on your computer. Only debug builds use it. Two optional lines in `local.properties`:
 
 | Key | What it is | Default |
 |---|---|---|
 | `berylux.apiUrl` | Where debug builds reach the API | `http://10.0.2.2:8080/`, the computer the emulator runs on |
+| `berylux.googleClientId` | A Web client's ID from the Google Cloud Console, the same one the API has | None, and no "Continue with Google" |
+
+"Continue with Google" needs three things in one Google Cloud project:
+
+- a Web client, whose ID goes in the line above
+- an Android client for `com.anadcurukovic.berylux`, with your debug key's SHA-1 from `.\gradlew.bat :app:signingReport`
+- your Google account as a test user on the consent screen
+
+It also needs a phone or an emulator with a recent Google Play services.
 
 Plain HTTP is allowed to `10.0.2.2` alone. Any other address needs HTTPS.
 
@@ -146,7 +155,7 @@ On macOS and Linux, use `./gradlew` instead of `.\gradlew.bat`.
 | The clock is an interface that tests replace | The app tests move the clock past 4 AM and check that open cases go cold and the streak moves on | Code asks the clock for the time instead of calling `Instant.now()` |
 | Rival bots play from a seed, not from a server | The board looks alive offline and never changes between launches | Bots don't react to you; an online board comes in v0.5 |
 | An achievement, once unlocked, stays | Dropping a case or deleting a challenge never takes a badge back | The badge list can show more than the current record would earn |
-| The gems, the sign, the stamp, the grain and the icon are drawn in code | No image files to license or scale, and the gem's light can move | Below Android 13 the gem is still; its light needs AGSL |
+| The gems, the sign, the stamp, the grain and the icon are drawn in code | They need no image files to license or scale, and the gem's light can move | Below Android 13 the gem is still; its light needs AGSL |
 | Screenshot tests run on the JVM with Roborazzi | CI checks the look on every pull request without an emulator | The images are recorded on Windows and compared on Linux, with 1% of pixels allowed to differ |
 | The reminder and the widgets' day change go through WorkManager, with no exact alarm | No alarm permission, and Android can batch the work to save battery | A notice can come a few minutes late |
 | The widgets draw the sign and the stamp as pictures, and use the phone's fonts for the rest | Glance can't use the app's fonts; phone fonts grow with the text size and TalkBack reads them | The sign doesn't grow with the text size |
@@ -173,6 +182,7 @@ On macOS and Linux, use `./gradlew` instead of `.\gradlew.bat`.
 - Started as a university project at IBU (International Burch University), rebuilt from scratch afterwards.
 - The challenges were written for this app. The gems, the sign, the stamp, the grain and the icon are drawn in code for it.
 - Fonts: Bebas Neue and IBM Plex Mono (SIL Open Font License 1.1), Special Elite (Apache 2.0). Their licenses are in [licenses/fonts](licenses/fonts).
+- The "Continue with Google" button uses Google's own G, and Google Sans (SIL Open Font License 1.1) cut down to the letters it needs. Both names and the G are trademarks of Google LLC.
 - Libraries are used under their own licenses, mostly Apache 2.0.
 - License: Apache 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 

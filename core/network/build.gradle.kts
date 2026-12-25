@@ -9,21 +9,30 @@ plugins {
 // The API on this computer: from the emulator, 10.0.2.2 is the computer it runs on. A line
 // `berylux.apiUrl=http://10.0.2.2:8081/` in local.properties moves debug builds to another port.
 // Plain HTTP is allowed to 10.0.2.2 alone (the app's debug network security config).
-val debugApiUrl: String = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties"))
-    .asText
-    .map { text -> Properties().apply { load(text.reader()) }.getProperty("berylux.apiUrl").orEmpty() }
-    .orNull
-    ?.takeIf { it.isNotBlank() }
-    ?: "http://10.0.2.2:8080/"
+val local: Properties = Properties().apply {
+    providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText.orNull
+        ?.let { load(it.reader()) }
+}
+val debugApiUrl: String = local.getProperty("berylux.apiUrl")?.takeIf { it.isNotBlank() } ?: "http://10.0.2.2:8080/"
+
+// The Web client ID from Google Cloud, `berylux.googleClientId` in local.properties. Not a secret.
+// Without one, debug builds have no "Continue with Google".
+val debugGoogleClientId: String = local.getProperty("berylux.googleClientId").orEmpty().trim()
 
 android {
     buildFeatures {
         buildConfig = true
     }
     buildTypes {
-        debug { buildConfigField("String", "API_URL", "\"$debugApiUrl\"") }
+        debug {
+            buildConfigField("String", "API_URL", "\"$debugApiUrl\"")
+            buildConfigField("String", "GOOGLE_CLIENT_ID", "\"$debugGoogleClientId\"")
+        }
         // No server until the API is hosted. The account card stays hidden in release builds.
-        release { buildConfigField("String", "API_URL", "\"\"") }
+        release {
+            buildConfigField("String", "API_URL", "\"\"")
+            buildConfigField("String", "GOOGLE_CLIENT_ID", "\"\"")
+        }
     }
 }
 

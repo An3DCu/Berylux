@@ -2,6 +2,7 @@ package com.anadcurukovic.berylux.core.network
 
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.anadcurukovic.berylux.core.model.AccountField
+import com.anadcurukovic.berylux.core.model.AccountProof
 import com.anadcurukovic.berylux.core.model.AccountResult
 import com.anadcurukovic.berylux.core.model.FieldProblem
 import com.anadcurukovic.berylux.core.model.NewAccount
@@ -32,6 +33,7 @@ class AccountsDataSourceTest {
     private val tokens = TokenStore(file, InMemoryTokenCipher())
     private val accounts = AccountsDataSource(Connection.to(server.url("/").toString(), tokens), tokens)
 
+    private val password = AccountProof.Password("correct horse battery")
     private val guest = NewAccount(
         email = "player@example.com",
         password = "correct horse battery",
@@ -162,7 +164,7 @@ class AccountsDataSourceTest {
         assertThat(none.register(guest)).isEqualTo(AccountResult.NoServer)
         assertThat(none.logIn("player@example.com", "x")).isEqualTo(AccountResult.NoServer)
         assertThat(none.logOut()).isEqualTo(AccountResult.NoServer)
-        assertThat(none.deleteAccount("x")).isEqualTo(AccountResult.NoServer)
+        assertThat(none.deleteAccount(AccountProof.Password("x"))).isEqualTo(AccountResult.NoServer)
         assertThat(server.requestCount).isEqualTo(0)
     }
 
@@ -171,7 +173,7 @@ class AccountsDataSourceTest {
         tokens.save(Tokens("access-1", "refresh-1"))
         server.enqueue(answer(204))
 
-        assertThat(accounts.deleteAccount("correct horse battery")).isEqualTo(AccountResult.Done)
+        assertThat(accounts.deleteAccount(password)).isEqualTo(AccountResult.Done)
 
         val sent = server.takeRequest()
         assertThat(sent.method).isEqualTo("DELETE")
@@ -187,7 +189,7 @@ class AccountsDataSourceTest {
         server.enqueue(pair("access-2", "refresh-2"))
         server.enqueue(problem(401, "Wrong password"))
 
-        assertThat(accounts.deleteAccount("not it")).isEqualTo(AccountResult.WrongCredentials)
+        assertThat(accounts.deleteAccount(AccountProof.Password("not it"))).isEqualTo(AccountResult.WrongCredentials)
 
         assertThat(server.takeRequest().bearer()).isEqualTo("Bearer access-1")
         val refresh = server.takeRequest()
@@ -216,7 +218,8 @@ class AccountsDataSourceTest {
             }
         }
 
-        val results = (1..2).map { async(Dispatchers.IO) { accounts.deleteAccount("not it") } }.awaitAll()
+        val wrong = AccountProof.Password("not it")
+        val results = (1..2).map { async(Dispatchers.IO) { accounts.deleteAccount(wrong) } }.awaitAll()
 
         assertThat(results).containsExactly(AccountResult.WrongCredentials, AccountResult.WrongCredentials)
         // A second refresh with refresh-1 would look like a stolen copy, and end the chain.
@@ -230,7 +233,7 @@ class AccountsDataSourceTest {
         server.enqueue(answer(401))
         server.enqueue(problem(401, "Sign in again"))
 
-        assertThat(accounts.deleteAccount("correct horse battery")).isEqualTo(AccountResult.SignedOut)
+        assertThat(accounts.deleteAccount(password)).isEqualTo(AccountResult.SignedOut)
 
         assertThat(tokens.current()).isNull()
         assertThat(accounts.signedIn.first()).isFalse()
@@ -263,7 +266,7 @@ class AccountsDataSourceTest {
     fun `a deleted account's tokens are forgotten`() = runBlocking {
         tokens.save(Tokens("access-1", "refresh-1"))
         server.enqueue(answer(204))
-        assertThat(accounts.deleteAccount("correct horse battery")).isEqualTo(AccountResult.Done)
+        assertThat(accounts.deleteAccount(password)).isEqualTo(AccountResult.Done)
         assertThat(tokens.current()).isNull()
         assertThat(accounts.signedIn.first()).isFalse()
     }
@@ -310,7 +313,7 @@ class AccountsDataSourceTest {
         server.enqueue(answer(401))
         server.enqueue(pair("access-2", "refresh-2"))
         server.enqueue(problem(401, "Wrong password"))
-        accounts.deleteAccount("not it")
+        accounts.deleteAccount(AccountProof.Password("not it"))
         assertThat(tokens.current()).isEqualTo(Tokens("access-2", "refresh-2"))
         assertThat(accounts.signedInAs.first()).isEqualTo("player@example.com")
 
@@ -350,7 +353,7 @@ class AccountsDataSourceTest {
         server.takeRequest()
         server.enqueue(resetAnswer("access-2", "refresh-2"))
 
-        val done = (signInFile.reset("correct horse battery", phone) as ResetOutcome.Done).done
+        val done = (signInFile.reset(password, phone) as ResetOutcome.Done).done
 
         val sent = server.takeRequest()
         assertThat(sent.url.encodedPath).isEqualTo("/account/reset")
@@ -375,7 +378,7 @@ class AccountsDataSourceTest {
         accounts.logIn("player@example.com", "correct horse battery")
         server.close()
 
-        assertThat(signInFile.reset("correct horse battery", phone))
+        assertThat(signInFile.reset(password, phone))
             .isEqualTo(ResetOutcome.Failed(AccountResult.NoConnection))
 
         assertThat(tokens.current()!!.access).isEqualTo("access-1")

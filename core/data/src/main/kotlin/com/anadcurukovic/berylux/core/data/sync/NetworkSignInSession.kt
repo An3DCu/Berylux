@@ -1,5 +1,6 @@
 package com.anadcurukovic.berylux.core.data.sync
 
+import com.anadcurukovic.berylux.core.model.AccountProof
 import com.anadcurukovic.berylux.core.model.PhoneProfile
 import com.anadcurukovic.berylux.core.network.AccountsDataSource
 import com.anadcurukovic.berylux.core.network.ResetOutcome
@@ -13,8 +14,8 @@ internal class NetworkSignInSession @Inject constructor(
 ) : SignInSession {
     override suspend fun accountId(): String? = file.accountId()
 
-    override suspend fun reset(password: String, phone: PhoneProfile): Reset =
-        when (val outcome = file.reset(password, phone)) {
+    override suspend fun reset(proof: AccountProof, phone: PhoneProfile): Reset =
+        when (val outcome = file.reset(proof, phone)) {
             is ResetOutcome.Done -> outcome.done.let { done ->
                 Reset.Done(done.account, done.cursor, done.fileStartedAt, done.profileUpdatedAt, keep = done::keep)
             }

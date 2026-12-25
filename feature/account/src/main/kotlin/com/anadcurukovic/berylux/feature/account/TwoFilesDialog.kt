@@ -19,6 +19,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.anadcurukovic.berylux.core.designsystem.Berylux
 import com.anadcurukovic.berylux.core.designsystem.BeryluxType
 import com.anadcurukovic.berylux.core.designsystem.component.StampOutlineButton
+import com.anadcurukovic.berylux.core.google.googleFailedLine
+import com.anadcurukovic.berylux.core.google.googleOtherLine
 import com.anadcurukovic.berylux.core.ui.noConnectionLine
 import com.anadcurukovic.berylux.core.ui.serverTroubleLine
 import com.anadcurukovic.berylux.core.ui.tooManyTriesLine
@@ -80,6 +82,8 @@ fun TwoFilesDialog(
 private fun choiceLine(error: FormError): String = when (error) {
     is FormError.TooManyTries -> tooManyTriesLine(error.waitSeconds)
     FormError.NoConnection -> noConnectionLine()
+    FormError.GoogleFailed -> googleFailedLine()
+    FormError.GoogleOther -> googleOtherLine()
     else -> serverTroubleLine()
 }
 
