@@ -10,13 +10,13 @@ An Android app that hands you a few challenges every day and keeps score of the 
 
 Habit apps tend to be either a plain checklist or a pile of streak pressure. Berylux sits in between: every day it offers one daily case, one bonus case and four picks from categories like Body, Mind and People. You take on up to five, close the ones you finish, and earn Lux. Lux moves you up six gem ranks, from goshenite to red beryl.
 
-It works fully offline. Signing in will be optional and syncs with my own server ([roadmap](#roadmap)).
+It works fully offline. Signing in is optional. It keeps the same file on every phone, through my own server, [Berylux-API](https://github.com/An3DCu/Berylux-API).
 
-This is a work in progress. Version 0.4 is the whole game, played offline as a guest, in its own look: a case file on a dark desk, with red beryl as the only accent. It now reaches past the app: a morning reminder, two home screen widgets and launcher shortcuts.
+This is a work in progress. The whole game is there, in its own look: a case file on a dark desk, with red beryl as the only accent. Version 0.5 adds optional accounts, sync and a weekly board of other players. Those three are in debug builds only, until the server is hosted.
 
-## Features in v0.4
+## Features in v0.5
 
-- **Start:** pick a name and a generated sigil. No account.
+- **Start:** pick a name and a generated sigil. No account needed.
 - **Today:** the daily case, a bonus case and four picks, your rank and Lux, and how many of the day's 5 slots are used. The BERYLUX sign lights a letter for each day of your streak.
 - **Cases:** close a case for its Lux, or drop it for 5 Lux. Both ask first. A closed case gets the CLOSED stamp and a line from the narrator. A case still open when the day ends goes cold. Earlier days are listed below today's.
 - **Catalog:** 56 challenges in 7 categories, filtered by difficulty ([`challenges.json`](core/database/src/main/assets/seed/challenges.json)). Write your own in My cases, and change or delete them. Your own give no Lux, but they count for the streak.
@@ -26,9 +26,12 @@ This is a work in progress. Version 0.4 is the whole game, played offline as a g
 - **Widgets:** the BERYLUX sign with your streak day, and today's daily case. Close on the daily case opens the app's own question.
 - **Tablets and shortcuts:** a side rail and a 720dp reading width on wide screens. Long-press the icon for Case files, Today's docket and Write a case.
 - **Rivals:** a weekly board against five bots, each with its own habit. They're marked as bots. Their Lux comes from a seed, and the board is the same on every launch.
+- **Accounts (debug builds):** sign in or register with an email or with Google, from Settings. A new account takes the phone's file. When the phone and the account each have one, "Two files, one detective" asks which to keep.
+- **Sync (debug builds):** a change goes up a few seconds after you make it. Without a connection it waits on the phone. Your other phones get it when the app opens, or within about six hours.
+- **Detectives (debug builds):** a weekly board of other players, beside the bots. You're on it only if you switch it on.
 - **Profile and Settings:** change your name and sigil. Pick the hour the day starts, the theme (dark desk or case paper), the grain and scanlines, and full or reduced motion.
 - **Accessibility:** text up to 200%, TalkBack labels on every drawn piece, contrast of at least 4.5:1 in both themes, touch targets of at least 48dp.
-- **Tests:** 291 tests on the JVM, screenshot tests of the drawn pieces, an instrumented test of the main flow, and CI on every pull request with the coverage of the rules.
+- **Tests:** 496 tests on the JVM, screenshot tests of the drawn pieces, 7 tests on a device, one of them the main flow, and CI on every pull request with the coverage of the rules.
 
 ## Screenshots
 
@@ -38,6 +41,14 @@ This is a work in progress. Version 0.4 is the whole game, played offline as a g
   <img src="docs/screenshots/v0.4/file-room.png" width="160" alt="The file room: Lux by week and the streak calendar with its stamps">
   <img src="docs/screenshots/v0.4/progress.png" width="160" alt="Progress: the rank's gem, the ruler and the streak sign">
   <img src="docs/screenshots/v0.4/widgets.png" width="160" alt="The two widgets on a home screen: the sign and today's case">
+</p>
+
+A debug build, with Berylux-API running:
+
+<p>
+  <img src="docs/screenshots/v0.5/credentials.png" width="160" alt="Credentials: the sign-in form on case paper, with Continue with Google under it">
+  <img src="docs/screenshots/v0.5/two-files.png" width="160" alt="Two files, one detective: the question about which file to keep">
+  <img src="docs/screenshots/v0.5/detectives.png" width="160" alt="Detectives: this week's board of other players, with your row on paper">
 </p>
 
 ## Tech stack
@@ -51,13 +62,15 @@ This is a work in progress. Version 0.4 is the whole game, played offline as a g
 | Architecture | MVVM, one-way data flow, 22 Gradle modules with convention plugins |
 | Dependency injection | Hilt |
 | Data | Room, DataStore |
+| Network | Retrofit and OkHttp, kotlinx.serialization, my own [Berylux-API](https://github.com/An3DCu/Berylux-API) |
+| Sign-in | Email and password, Google through Credential Manager |
 | Navigation | Navigation 3 |
-| Testing | JUnit 4, Truth, Turbine, Robolectric, Compose UI tests, Glance and WorkManager test helpers, Roborazzi screenshots |
+| Testing | JUnit 4, Truth, Turbine, Robolectric, Compose UI tests, MockWebServer, Glance and WorkManager test helpers, Roborazzi screenshots |
 | Quality and CI | detekt, Android Lint, Kover, GitHub Actions |
 
 ## Architecture
 
-Screens talk to ViewModels, ViewModels use the rules and the repositories in `core:domain`, and `core:data` answers those repositories with Room and DataStore. Hilt connects `core:data` to the interfaces. Only the `app` module sees `core:data`, and features never depend on each other.
+Screens talk to ViewModels, ViewModels use the rules and the repositories in `core:domain`, and `core:data` answers those repositories with Room, DataStore and the API. The game reads Room, online or not. Only the weekly board of other players comes straight from the server. Hilt connects `core:data` to the interfaces. Only the `app` module sees `core:data`, and features never depend on each other.
 
 ```mermaid
 flowchart LR
@@ -66,9 +79,10 @@ flowchart LR
   DATA["core:data"] -. "implements, wired by Hilt" .-> DOMAIN
   DATA --> ROOM[("Room")]
   DATA --> DS[("DataStore")]
+  DATA --> API[("Berylux-API")]
 ```
 
-The modules, the state on each screen, the reminder and the widgets, and the data model: [docs/architecture.md](docs/architecture.md).
+The modules, the state on each screen, the reminder, the widgets, sync, and the data model: [docs/architecture.md](docs/architecture.md).
 
 ## Getting started
 
@@ -97,7 +111,7 @@ On macOS these are usually `/Applications/Android Studio.app/Contents/jbr/Conten
 
 ### Configuration
 
-Accounts and sync need [Berylux-API](https://github.com/An3DCu/Berylux-API) running on your computer. Only debug builds use it. Two optional lines in `local.properties`:
+Accounts, sync and the online board need [Berylux-API](https://github.com/An3DCu/Berylux-API) running on your computer, at api-v0.4 or newer. Only debug builds use it. Two optional lines in `local.properties`:
 
 | Key | What it is | Default |
 |---|---|---|
@@ -135,7 +149,7 @@ The same checks as CI, then the coverage of the rules:
 .\gradlew.bat :core:domain:koverLog
 ```
 
-The main flow on a running emulator or phone. It clears the app's data first, and uninstalls the app when it's done:
+The device tests on a running emulator or phone: the main flow, and the key that seals the tokens. They're not in CI. The run clears the app's data first, and uninstalls the app when it's done:
 
 ```powershell
 .\gradlew.bat connectedDebugAndroidTest
@@ -149,22 +163,25 @@ On macOS and Linux, use `./gradlew` instead of `.\gradlew.bat`.
 |---|---|---|
 | The rules live in a plain Kotlin module | They're tested on the JVM in milliseconds, down to the night the clocks change | Models are mapped at the edges |
 | Repository interfaces sit in `core:domain`, not `core:data` | Features and rules never see how data is stored | One more mapping layer |
-| My own seeded random generator (SplitMix64) for the daily pick | Kotlin's seeded `Random` doesn't promise the same numbers across versions; the pick has to match on every device and later the server | A few lines to own and test |
+| My own seeded random generator (SplitMix64) for the daily pick | Kotlin's seeded `Random` doesn't promise the same numbers across versions. The pick has to match on every device | A few lines to own and test |
 | The seed goes in during Room's create step | The first screen can never find an empty database | The seed file is read on first launch |
 | Navigation 3 with one back stack per tab | Each tab keeps its place, and Back always leaves the app through Today | More state to hold than one stack |
 | The clock is an interface that tests replace | The app tests move the clock past 4 AM and check that open cases go cold and the streak moves on | Code asks the clock for the time instead of calling `Instant.now()` |
-| Rival bots play from a seed, not from a server | The board looks alive offline and never changes between launches | Bots don't react to you; an online board comes in v0.5 |
+| Rival bots play from a seed, not from a server | The board looks alive offline and never changes between launches | Bots don't react to you. The board of other players sits beside them |
 | An achievement, once unlocked, stays | Dropping a case or deleting a challenge never takes a badge back | The badge list can show more than the current record would earn |
-| The gems, the sign, the stamp, the grain and the icon are drawn in code | They need no image files to license or scale, and the gem's light can move | Below Android 13 the gem is still; its light needs AGSL |
+| The gems, the sign, the stamp, the grain and the icon are drawn in code | They need no image files to license or scale, and the gem's light can move | Below Android 13 the gem is still. Its light needs AGSL |
 | Screenshot tests run on the JVM with Roborazzi | CI checks the look on every pull request without an emulator | The images are recorded on Windows and compared on Linux, with 1% of pixels allowed to differ |
 | The reminder and the widgets' day change go through WorkManager, with no exact alarm | No alarm permission, and Android can batch the work to save battery | A notice can come a few minutes late |
-| The widgets draw the sign and the stamp as pictures, and use the phone's fonts for the rest | Glance can't use the app's fonts; phone fonts grow with the text size and TalkBack reads them | The sign doesn't grow with the text size |
+| The server counts Lux from the cases, and the phone shows its count | A phone never sends a total. Every phone on an account shows the same one | The Lux rules live in the app and in the API, and change together |
+| Tokens sealed with a Keystore key, in DataStore | No extra library. A copied file can't be opened on another phone | If the key is lost, the phone signs out |
+| The widgets draw the sign and the stamp as pictures, and use the phone's fonts for the rest | Glance can't use the app's fonts. Phone fonts grow with the text size, and TalkBack reads them | The sign doesn't grow with the text size |
 
 ## Limitations
 
 - A whole day hasn't been played with TalkBack by hand yet. The labels are checked along a day, and a test covers the narrator line.
 - One profile per phone.
 - Accounts and sync are in debug builds only. Release builds hide them until the API is hosted.
+- "Continue with Google" needs a recent Google Play services. Without one, the button shows but doesn't work. Email sign-in does.
 - No APK to download yet.
 - Release builds aren't shrunk with R8 yet.
 
@@ -174,7 +191,7 @@ On macOS and Linux, use `./gradlew` instead of `.\gradlew.bat`.
 - [x] v0.2 Core loop: the whole game offline as a guest
 - [x] v0.3 Character: the case-file look, generated gems, the streak sign, motion and accessibility
 - [x] v0.4 Device: a morning reminder, two home screen widgets, the file room, tablets and shortcuts
-- [ ] v0.5 Cloud: optional accounts, sync and an online leaderboard, with my own API
+- [x] v0.5 Cloud: optional accounts, sync and an online leaderboard, with my own API
 - [ ] v1.0 Publish: a signed APK, hardened and documented
 
 ## Credits and license
