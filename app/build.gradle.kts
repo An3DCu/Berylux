@@ -11,8 +11,8 @@ android {
 
     defaultConfig {
         applicationId = "com.anadcurukovic.berylux"
-        versionCode = 5
-        versionName = "0.5.0"
+        versionCode = 6
+        versionName = "1.0.0"
 
         // Instrumented tests start a Hilt test app. The orchestrator clears the app's data before
         // each one. Every test begins on a fresh install.
