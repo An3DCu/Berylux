@@ -3,3 +3,5 @@
 *.jar binary
 *.png binary
 *.webp binary
+# Recorded on a device, not written by hand. GitHub folds it in a diff.
+app/src/release/generated/** linguist-generated=true

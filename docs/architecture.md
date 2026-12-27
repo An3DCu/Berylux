@@ -23,6 +23,7 @@ flowchart LR
 
 ```text
 app/               the app shell: tabs, Navigation 3, Hilt entry point, the morning docket, sync's jobs
+baselineprofile/   records the Baseline Profile and measures a cold start, on a device
 build-logic/       convention plugins shared by every module
 core/
   model/           plain Kotlin models

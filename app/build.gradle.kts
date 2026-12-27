@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.berylux.android.application)
     alias(libs.plugins.berylux.android.compose)
     alias(libs.plugins.berylux.hilt)
+    alias(libs.plugins.androidx.baselineprofile)
 }
 
 android {
@@ -36,7 +37,21 @@ android {
     }
 }
 
+androidComponents {
+    // The profile is recorded on this build, which has to keep the code's own names. The
+    // baselineprofile plugin makes it as a copy of release, with R8 on.
+    finalizeDsl { it.buildTypes.getByName("nonMinifiedRelease").optimization.enable = false }
+}
+
+baselineProfile {
+    // The recorded profile is kept in git. A build doesn't need a device to use it.
+    saveInSrc = true
+    automaticGenerationDuringBuild = false
+}
+
 dependencies {
+    baselineProfile(projects.baselineprofile)
+
     implementation(projects.core.designsystem)
     implementation(projects.core.navigation)
     implementation(projects.core.data)
