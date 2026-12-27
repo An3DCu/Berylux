@@ -2,6 +2,7 @@
 *.bat text eol=crlf
 *.jar binary
 *.png binary
+*.gif binary
 *.webp binary
 # Recorded on a device, not written by hand. GitHub folds it in a diff.
 app/src/release/generated/** linguist-generated=true

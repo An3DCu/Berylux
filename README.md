@@ -6,15 +6,36 @@ An Android app that hands you a few challenges every day and keeps score of the 
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 ![Android 8+](https://img.shields.io/badge/Android-8%2B-3ddc84.svg)
 
+<img src="docs/screenshots/v1.0/one-case.gif" width="280" alt="One case from start to finish: taken on Today, closed and stamped in Cases, and one more letter lit on the BERYLUX sign">
+
 ## Overview
 
 Habit apps tend to be either a plain checklist or a pile of streak pressure. Berylux sits in between: every day it offers one daily case, one bonus case and four picks from categories like Body, Mind and People. You take on up to five, close the ones you finish, and earn Lux. Lux moves you up six gem ranks, from goshenite to red beryl.
 
-It works fully offline. Signing in is optional. It keeps the same file on every phone, through my own server, [Berylux-API](https://github.com/An3DCu/Berylux-API).
+The whole game works offline, as a guest. It has its own look: a case file on a dark desk, with red beryl as the only accent.
 
-This is a work in progress. The whole game is there, in its own look: a case file on a dark desk, with red beryl as the only accent. Version 0.5 adds optional accounts, sync and a weekly board of other players. Those three are in debug builds only, until the server is hosted.
+Optional accounts, sync and a weekly board of other players run on my own server, [Berylux-API](https://github.com/An3DCu/Berylux-API). Those three are in debug builds only, until the server is hosted.
 
-## Features in v0.5
+## Download
+
+Berylux needs Android 8 or newer.
+
+1. On your phone, download the APK from the [latest release](https://github.com/An3DCu/Berylux/releases/latest).
+2. Open it and tap Install. Android may ask you first to allow installs from the app you opened it with.
+
+From v1.0 on, each release has a signed APK and its SHA-256.
+
+Once Google's [developer verification](https://developer.android.com/developer-verification) covers direct downloads, Android may ask for a one-time setup with a one-day wait.
+
+## Privacy
+
+- Your name, your cases and your settings are stored on your phone.
+- The app you download sends nothing. It doesn't ask for internet access.
+- If your phone's backup is on, Android copies the app's data to a private folder in your Google Drive.
+- Only a debug build can sign in. Signing in sends your email and password, or a token from Google, to the server you set up.
+- Signed in, that build also sends your profile, time zone, cases, own challenges and commendations.
+
+## Features in v1.0
 
 - **Start:** pick a name and a generated sigil. No account needed.
 - **Today:** the daily case, a bonus case and four picks, your rank and Lux, and how many of the day's 5 slots are used. The BERYLUX sign lights a letter for each day of your streak.
@@ -36,11 +57,11 @@ This is a work in progress. The whole game is there, in its own look: a case fil
 ## Screenshots
 
 <p>
-  <img src="docs/screenshots/v0.4/today.png" width="160" alt="Today: the BERYLUX sign, the day's slots and the daily case on paper">
-  <img src="docs/screenshots/v0.4/cases.png" width="160" alt="Cases: a closed case with the CLOSED stamp and a narrator line">
-  <img src="docs/screenshots/v0.4/file-room.png" width="160" alt="The file room: Lux by week and the streak calendar with its stamps">
-  <img src="docs/screenshots/v0.4/progress.png" width="160" alt="Progress: the rank's gem, the ruler and the streak sign">
-  <img src="docs/screenshots/v0.4/widgets.png" width="160" alt="The two widgets on a home screen: the sign and today's case">
+  <img src="docs/screenshots/v1.0/today.png" width="160" alt="Today: the BERYLUX sign, the day's slots and the daily case on paper">
+  <img src="docs/screenshots/v1.0/cases.png" width="160" alt="Cases: a closed case with the CLOSED stamp and a narrator line">
+  <img src="docs/screenshots/v1.0/file-room.png" width="160" alt="The file room: Lux by week and the streak calendar with its stamps">
+  <img src="docs/screenshots/v1.0/progress.png" width="160" alt="Progress: the rank's gem, the ruler and the streak sign">
+  <img src="docs/screenshots/v1.0/widgets.png" width="160" alt="The two widgets on a home screen: the sign and today's case">
 </p>
 
 A debug build, with Berylux-API running:
@@ -145,7 +166,7 @@ Start an emulator or connect a phone with Android 8 or newer, then:
 The same checks as CI, then the coverage of the rules:
 
 ```powershell
-.\gradlew.bat assembleDebug detekt :app:lintDebug test "-Proborazzi.test.verify=true"
+.\gradlew.bat assembleDebug detekt :app:lintDebug test assembleRelease "-Proborazzi.test.verify=true"
 .\gradlew.bat :core:domain:koverLog
 ```
 
@@ -188,7 +209,8 @@ On macOS and Linux, use `./gradlew` instead of `.\gradlew.bat`.
 - One profile per phone.
 - Accounts and sync are in debug builds only. Release builds hide them until the API is hosted.
 - "Continue with Google" needs a recent Google Play services. Without one, the button shows but doesn't work. Email sign-in does.
-- No APK to download yet.
+- It has only run on emulators, with Android 8 and Android 17.
+- The app can't tell you about a new version. New ones come out on the [releases page](https://github.com/An3DCu/Berylux/releases).
 
 ## Roadmap
 
@@ -205,7 +227,7 @@ On macOS and Linux, use `./gradlew` instead of `.\gradlew.bat`.
 - The challenges were written for this app. The gems, the sign, the stamp, the grain and the icon are drawn in code for it.
 - Fonts: Bebas Neue and IBM Plex Mono (SIL Open Font License 1.1), Special Elite (Apache 2.0). Their licenses are in [licenses/fonts](licenses/fonts).
 - The "Continue with Google" button uses Google's own G, and Google Sans (SIL Open Font License 1.1) cut down to the letters it needs. Both names and the G are trademarks of Google LLC.
-- Libraries are used under their own licenses, mostly Apache 2.0.
+- Libraries are used under their own licenses, mostly Apache 2.0. Their notices are in the release APK, in `assets/THIRD-PARTY-NOTICES.txt`.
 - License: Apache 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 ## Contact
