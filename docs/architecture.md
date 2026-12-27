@@ -41,6 +41,32 @@ feature/           today, tracker, catalog, editor, progress, rivals, profile, s
 widget/            the two home screen widgets, drawn with Glance
 ```
 
+How they depend on each other. An arrow points at what a module uses. `core:testing` and `baselineprofile` never go in the app and are left out.
+
+```mermaid
+flowchart TD
+  app --> features["the nine feature modules"]
+  app --> widget
+  app --> data["core:data"]
+  features --> ui["core:ui"]
+  features --> navigation["core:navigation"]
+  features -- "account and settings" --> google["core:google"]
+  widget --> ui
+  widget --> navigation
+  ui --> designsystem["core:designsystem"]
+  ui --> domain["core:domain"]
+  data --> domain
+  data --> database["core:database"]
+  data --> datastore["core:datastore"]
+  data --> network["core:network"]
+  domain --> model["core:model"]
+  database --> model
+  datastore --> model
+  network --> model
+```
+
+`app` also uses `core:ui`, `core:designsystem`, `core:navigation` and `core:network` directly. Features and the widget also use `core:domain` and `core:designsystem` directly. Features, `core:ui` and `core:data` use `core:model` too.
+
 ## State on each screen
 
 Each ViewModel shows one `UiState`, with a loading and an error state, and sends one-off messages separately. Open dialogs, filters and half-written forms sit in `SavedStateHandle`. They come back after Android stops the app in the background.
