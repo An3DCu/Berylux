@@ -219,7 +219,7 @@ On macOS and Linux, use `./gradlew` instead of `.\gradlew.bat`.
 - [x] v0.3 Character: the case-file look, generated gems, the streak sign, motion and accessibility
 - [x] v0.4 Device: a morning reminder, two home screen widgets, the file room, tablets and shortcuts
 - [x] v0.5 Cloud: optional accounts, sync and an online leaderboard, with my own API
-- [ ] v1.0 Publish: a signed APK, hardened and documented
+- [x] v1.0 Publish: a signed APK, hardened and documented
 
 ## Credits and license
 
