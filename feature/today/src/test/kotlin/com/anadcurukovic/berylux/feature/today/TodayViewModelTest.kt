@@ -58,7 +58,7 @@ class TodayViewModelTest {
             challenges = challenges,
             cases = cases,
             clock = clock,
-            acceptCase = AcceptCaseUseCase(profiles, cases, clock, time),
+            acceptCase = AcceptCaseUseCase(profiles, cases, challenges, clock, time),
             savedState = SavedStateHandle(),
         )
     }

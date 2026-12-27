@@ -21,6 +21,7 @@ import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 class SigilTest {
     @Test
@@ -71,6 +72,18 @@ class GameClockTest {
             time.instant = Instant.parse("2026-11-07T03:00:00Z") // 04:00 local
             testScheduler.advanceTimeBy(1.minutes.inWholeMilliseconds)
             assertThat(awaitItem()).isEqualTo(LocalDate.of(2026, 11, 7))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `the new day comes the moment the old one ends, not at the next look`() = runTest {
+        time.instant = Instant.parse("2026-11-07T02:59:20Z") // 03:59:20 local
+        clock.days(tick = 1.minutes).test {
+            assertThat(awaitItem()).isEqualTo(LocalDate.of(2026, 11, 6))
+            time.instant = Instant.parse("2026-11-07T03:00:00Z") // 04:00 local, 40 seconds later
+            assertThat(awaitItem()).isEqualTo(LocalDate.of(2026, 11, 7))
+            assertThat(testScheduler.currentTime).isEqualTo(40.seconds.inWholeMilliseconds)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -131,9 +144,28 @@ class AcceptCaseUseCaseTest {
     private val accept = AcceptCaseUseCase(
         profiles = profiles,
         cases = cases,
+        challenges = challenges,
         clock = GameClock(time, FakeSettingsRepository(UserSettings())),
         time = time,
     )
+
+    private suspend fun dailyOn(day: LocalDate): Long =
+        DailyPicker.pick(challenges.challenges.first(), challenges.categories.first(), day, profileSeed = 1).daily!!.id
+
+    @Test
+    fun `yesterday's daily case, taken from a screen that hasn't turned over yet, isn't today's`() = runTest {
+        val profile = profiles.createGuest("Sam", pickSeed = 1)
+        val yesterdays = dailyOn(today)
+        time.instant = Instant.parse("2026-11-07T03:00:20Z") // 20 seconds past 4 AM local
+        val todays = dailyOn(LocalDate.of(2026, 11, 7))
+        assertThat(todays).isNotEqualTo(yesterdays)
+
+        accept(yesterdays, isDaily = true)
+        accept(todays, isDaily = true)
+
+        val taken = cases.caseFiles(profile.id).first().associate { it.challenge.id to it.case.isDaily }
+        assertThat(taken).containsExactly(yesterdays, false, todays, true)
+    }
 
     @Test
     fun `without a profile nothing is taken`() = runTest {
@@ -143,7 +175,7 @@ class AcceptCaseUseCaseTest {
     @Test
     fun `a case is taken for today's game day`() = runTest {
         val profile = profiles.createGuest("Sam", pickSeed = 1)
-        val result = accept(3, isDaily = true)
+        val result = accept(dailyOn(today), isDaily = true)
         assertThat(result).isInstanceOf(AcceptResult.Accepted::class.java)
         val case = cases.caseFiles(profile.id).first().single().case
         assertThat(case.acceptedOn).isEqualTo(today)

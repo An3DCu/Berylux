@@ -13,7 +13,10 @@ import java.time.Instant
 import java.time.LocalDate
 import javax.inject.Inject
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.toKotlinDuration
+import java.time.Duration as JavaDuration
 
 /** Which game day it is now, using the player's start hour. */
 class GameClock @Inject constructor(
@@ -33,8 +36,8 @@ class GameClock @Inject constructor(
 
     /**
      * The game day, and again each time it changes: at the start hour, including a new one the
-     * player picked once its day comes. It looks at the clock once every [tick], which is enough for
-     * a day counter.
+     * player picked once its day comes. It looks at the clock when the day ends, and once every
+     * [tick] in case the clock or the time zone was changed.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun days(tick: Duration = 1.minutes): Flow<LocalDate> =
@@ -44,10 +47,16 @@ class GameClock @Inject constructor(
                 flow {
                     while (true) {
                         val now = time.now()
-                        emit(GameDay.of(now, time.zone(), userSettings.startHourAt(now)))
-                        delay(tick)
+                        val startHour = userSettings.startHourAt(now)
+                        emit(GameDay.of(now, time.zone(), startHour))
+                        val left = JavaDuration.between(now, GameDay.endOf(now, time.zone(), startHour))
+                        delay(minOf(tick, left.toKotlinDuration()).coerceAtLeast(SHORTEST_LOOK))
                     }
                 }
             }
             .distinctUntilChanged()
+
+    private companion object {
+        val SHORTEST_LOOK = 100.milliseconds
+    }
 }
