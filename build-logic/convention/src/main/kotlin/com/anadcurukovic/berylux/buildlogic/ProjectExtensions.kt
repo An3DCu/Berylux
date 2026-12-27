@@ -41,6 +41,10 @@ fun VersionCatalog.version(alias: String): String = findVersion(alias).get().req
 fun Project.moduleNamespace(): String =
     BeryluxBuild.BASE_PACKAGE + "." + path.removePrefix(":").replace(':', '.')
 
+/** Whether the module has tests that run on a device. */
+val Project.hasDeviceTests: Boolean
+    get() = file("src/androidTest").exists()
+
 fun Project.configureKotlin() {
     tasks.withType<KotlinJvmCompile>().configureEach {
         compilerOptions {

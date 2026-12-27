@@ -1,5 +1,6 @@
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.dsl.LibraryExtension
+import com.anadcurukovic.berylux.buildlogic.hasDeviceTests
 import com.anadcurukovic.berylux.buildlogic.lib
 import com.anadcurukovic.berylux.buildlogic.libs
 import org.gradle.api.Plugin
@@ -15,7 +16,7 @@ class AndroidComposeConventionPlugin : Plugin<Project> {
         dependencies {
             val bom = platform(libs.lib("androidx-compose-bom"))
             add("implementation", bom)
-            add("androidTestImplementation", bom)
+            if (hasDeviceTests) add("androidTestImplementation", bom)
             add("implementation", libs.lib("androidx-compose-ui-tooling-preview"))
             add("debugImplementation", libs.lib("androidx-compose-ui-tooling"))
         }
