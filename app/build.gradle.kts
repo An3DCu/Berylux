@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.berylux.android.application)
     alias(libs.plugins.berylux.android.compose)
     alias(libs.plugins.berylux.hilt)
+    alias(libs.plugins.berylux.notices)
     alias(libs.plugins.androidx.baselineprofile)
 }
 

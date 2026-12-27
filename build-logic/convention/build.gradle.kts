@@ -41,6 +41,10 @@ gradlePlugin {
             id = "berylux.jvm.library"
             implementationClass = "JvmLibraryConventionPlugin"
         }
+        register("notices") {
+            id = "berylux.notices"
+            implementationClass = "NoticesConventionPlugin"
+        }
         register("hilt") {
             id = "berylux.hilt"
             implementationClass = "HiltConventionPlugin"

@@ -135,4 +135,5 @@ berylux-android-compose = { id = "berylux.android.compose" }
 berylux-android-feature = { id = "berylux.android.feature" }
 berylux-jvm-library = { id = "berylux.jvm.library" }
 berylux-hilt = { id = "berylux.hilt" }
+berylux-notices = { id = "berylux.notices" }
 berylux-room = { id = "berylux.room" }
