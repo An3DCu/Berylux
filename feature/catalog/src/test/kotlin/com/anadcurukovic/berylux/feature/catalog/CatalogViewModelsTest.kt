@@ -66,7 +66,7 @@ class CatalogViewModelsTest {
         categoryId = id,
         challenges = challenges,
         todaysCases = TodaysCases(profiles, cases, clock),
-        acceptCase = AcceptCaseUseCase(profiles, cases, clock, time),
+        acceptCase = AcceptCaseUseCase(profiles, cases, challenges, clock, time),
         savedState = saved,
     )
 

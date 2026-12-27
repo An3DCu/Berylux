@@ -31,7 +31,7 @@ This is a work in progress. The whole game is there, in its own look: a case fil
 - **Detectives (debug builds):** a weekly board of other players, beside the bots. You're on it only if you switch it on.
 - **Profile and Settings:** change your name and sigil. Pick the hour the day starts, the theme (dark desk or case paper), the grain and scanlines, and full or reduced motion.
 - **Accessibility:** text up to 200%, TalkBack labels on every drawn piece, contrast of at least 4.5:1 in both themes, touch targets of at least 48dp.
-- **Tests:** 496 tests on the JVM, screenshot tests of the drawn pieces, 7 tests on a device, one of them the main flow, and CI on every pull request with the coverage of the rules.
+- **Tests:** 498 tests on the JVM, screenshot tests of the drawn pieces, 7 tests on a device, one of them the main flow, and CI on every pull request with the coverage of the rules.
 
 ## Screenshots
 

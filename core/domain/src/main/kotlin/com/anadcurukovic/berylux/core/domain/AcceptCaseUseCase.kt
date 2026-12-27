@@ -1,10 +1,13 @@
 package com.anadcurukovic.berylux.core.domain
 
 import com.anadcurukovic.berylux.core.domain.repository.CaseRepository
+import com.anadcurukovic.berylux.core.domain.repository.ChallengeRepository
 import com.anadcurukovic.berylux.core.domain.repository.ProfileRepository
 import com.anadcurukovic.berylux.core.domain.repository.TimeSource
 import com.anadcurukovic.berylux.core.model.CaseStatus
+import com.anadcurukovic.berylux.core.model.Profile
 import kotlinx.coroutines.flow.first
+import java.time.LocalDate
 import javax.inject.Inject
 
 sealed interface AcceptResult {
@@ -19,10 +22,14 @@ sealed interface AcceptResult {
     data object NoProfile : AcceptResult
 }
 
-/** Takes on a challenge as a case for today, within the day's cap. */
+/**
+ * Takes on a challenge as a case for today, within the day's cap. It's the daily case only when it's
+ * the one picked for today: a screen that hasn't turned over yet can still show yesterday's.
+ */
 class AcceptCaseUseCase @Inject constructor(
     private val profiles: ProfileRepository,
     private val cases: CaseRepository,
+    private val challenges: ChallengeRepository,
     private val clock: GameClock,
     private val time: TimeSource,
 ) {
@@ -35,8 +42,21 @@ class AcceptCaseUseCase @Inject constructor(
             alreadyTaken -> AcceptResult.AlreadyTaken
             !DailyCap.canAcceptOn(day, todays.map { it.case }) -> AcceptResult.DayFull
             else -> AcceptResult.Accepted(
-                cases.accept(profile.id, challengeId, isDaily = isDaily, at = time.now(), on = day),
+                cases.accept(
+                    profile.id,
+                    challengeId,
+                    isDaily = isDaily && challengeId == dailyOn(day, profile),
+                    at = time.now(),
+                    on = day,
+                ),
             )
         }
     }
+
+    private suspend fun dailyOn(day: LocalDate, profile: Profile): Long? = DailyPicker.pick(
+        challenges = challenges.challenges.first(),
+        categories = challenges.categories.first(),
+        day = day,
+        profileSeed = profile.pickSeed,
+    ).daily?.id
 }
