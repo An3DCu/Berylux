@@ -183,7 +183,6 @@ On macOS and Linux, use `./gradlew` instead of `.\gradlew.bat`.
 - Accounts and sync are in debug builds only. Release builds hide them until the API is hosted.
 - "Continue with Google" needs a recent Google Play services. Without one, the button shows but doesn't work. Email sign-in does.
 - No APK to download yet.
-- Release builds aren't shrunk with R8 yet.
 
 ## Roadmap
 

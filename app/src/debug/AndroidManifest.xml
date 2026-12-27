@@ -4,6 +4,10 @@
     <!-- Debug builds only. Android 17 keeps apps off the local network without it, and the API on
          this computer is a local address. Release builds never declare it. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- Accounts talk to Berylux-API. A normal permission: Android grants it without asking. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Sync waits for a connection. A normal permission too. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application android:networkSecurityConfig="@xml/network_security_config" />
 
