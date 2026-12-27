@@ -2,14 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Accounts talk to Berylux-API. A normal permission: Android grants it without asking. -->
-    <uses-permission android:name="android.permission.INTERNET" />
     <!-- The morning docket. Asked for only when the player says yes to it. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- From WorkManager, kept: sync waits for a connection. A normal permission, granted without asking. -->
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- WorkManager also asks for long-running work, which nothing here uses. It keeps
-         RECEIVE_BOOT_COMPLETED, to book the reminder and sync again after a restart, and WAKE_LOCK,
+         RECEIVE_BOOT_COMPLETED, to book its jobs again after a restart, and WAKE_LOCK,
          held briefly while a job runs. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
     <!-- Google's sign-in library asks for these for passkeys, which nothing here uses. -->

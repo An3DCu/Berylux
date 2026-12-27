@@ -44,5 +44,9 @@ jobs:
         # The flag makes the screenshot tests compare against the committed images.
         run: ./gradlew assembleDebug detekt :app:lintDebug test -Proborazzi.test.verify=true --stacktrace
 
+      # R8 can fail on its own. Without this, it would first show on a release.
+      - name: Shrink the release build
+        run: ./gradlew assembleRelease --stacktrace
+
       - name: Coverage of the rules
         run: ./gradlew :core:domain:koverLog

@@ -22,8 +22,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // R8 removes the code and the resources nothing uses. The libraries bring their own rules.
+            optimization {
+                enable = true
+            }
         }
     }
 
