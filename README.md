@@ -59,14 +59,14 @@ A debug build, with Berylux-API running:
 | UI | Jetpack Compose, Material 3 under my own design system |
 | Graphics | Compose Canvas, AGSL shaders on Android 13 and newer |
 | Device | WorkManager, Jetpack Glance widgets, launcher shortcuts |
-| Architecture | MVVM, one-way data flow, 22 Gradle modules with convention plugins |
+| Architecture | MVVM, one-way data flow, 23 Gradle modules with convention plugins |
 | Dependency injection | Hilt |
 | Data | Room, DataStore |
 | Network | Retrofit and OkHttp, kotlinx.serialization, my own [Berylux-API](https://github.com/An3DCu/Berylux-API) |
 | Sign-in | Email and password, Google through Credential Manager |
 | Navigation | Navigation 3 |
 | Testing | JUnit 4, Truth, Turbine, Robolectric, Compose UI tests, MockWebServer, Glance and WorkManager test helpers, Roborazzi screenshots |
-| Quality and CI | detekt, Android Lint, Kover, GitHub Actions |
+| Quality and CI | detekt, Android Lint, Kover, R8, a Baseline Profile, GitHub Actions |
 
 ## Architecture
 
@@ -153,6 +153,12 @@ The device tests on a running emulator or phone: the main flow, and the key that
 
 ```powershell
 .\gradlew.bat connectedDebugAndroidTest
+```
+
+The Baseline Profile lists the code the app runs first. It's kept in git. A build doesn't need a phone to use it. Record it again after a big change to a screen, on an emulator with Android 13 or newer:
+
+```powershell
+.\gradlew.bat :app:generateBaselineProfile
 ```
 
 On macOS and Linux, use `./gradlew` instead of `.\gradlew.bat`.

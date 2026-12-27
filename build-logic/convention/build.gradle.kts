@@ -21,6 +21,10 @@ gradlePlugin {
             id = "berylux.android.application"
             implementationClass = "AndroidApplicationConventionPlugin"
         }
+        register("androidTest") {
+            id = "berylux.android.test"
+            implementationClass = "AndroidTestConventionPlugin"
+        }
         register("androidLibrary") {
             id = "berylux.android.library"
             implementationClass = "AndroidLibraryConventionPlugin"
