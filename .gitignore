@@ -10,6 +10,8 @@ captures/
 *.aab
 *.keystore
 *.jks
+*.p12
+*.pfx
 
 # Secrets
 .env
